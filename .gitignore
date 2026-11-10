@@ -1,0 +1,27 @@
+# ローカル専用(調査メモ・個人設定など。コミットしない)
+.local/
+
+# OS / エディタ
+.DS_Store
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node / Bun
+node_modules/
+dist/
+
+# 検索インデックス・キャッシュ
+*.sqlite
+*.sqlite-*
+*.db
+.cache/
+
+# 環境変数
+.env
+.env.*
