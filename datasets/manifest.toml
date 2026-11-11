@@ -1,0 +1,398 @@
+# Test corpus: openly licensed documents fetched by scripts/fetch_dataset.py.
+# The files themselves are not committed; they are written to datasets/corpus/.
+
+[[files]]
+path = "novels-ja/吾輩は猫である.txt"
+url = "https://www.aozora.gr.jp/cards/000148/files/789_ruby_5639.zip"
+title = "吾輩は猫である"
+author = "夏目漱石"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/こころ.txt"
+url = "https://www.aozora.gr.jp/cards/000148/files/773_ruby_5968.zip"
+title = "こころ"
+author = "夏目漱石"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/坊っちゃん.txt"
+url = "https://www.aozora.gr.jp/cards/000148/files/752_ruby_2438.zip"
+title = "坊っちゃん"
+author = "夏目漱石"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/走れメロス.txt"
+url = "https://www.aozora.gr.jp/cards/000035/files/1567_ruby_4948.zip"
+title = "走れメロス"
+author = "太宰治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/人間失格.txt"
+url = "https://www.aozora.gr.jp/cards/000035/files/301_ruby_5915.zip"
+title = "人間失格"
+author = "太宰治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/銀河鉄道の夜.txt"
+url = "https://www.aozora.gr.jp/cards/000081/files/456_ruby_145.zip"
+title = "銀河鉄道の夜"
+author = "宮沢賢治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/羅生門.txt"
+url = "https://www.aozora.gr.jp/cards/000879/files/127_ruby_150.zip"
+title = "羅生門"
+author = "芥川龍之介"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/山月記.txt"
+url = "https://www.aozora.gr.jp/cards/000119/files/624_ruby_5668.zip"
+title = "山月記"
+author = "中島敦"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/走れメロス.html"
+url = "https://www.aozora.gr.jp/cards/000035/files/1567_14913.html"
+title = "走れメロス"
+author = "太宰治"
+source = "青空文庫"
+license = "Public domain"
+
+[[files]]
+path = "novels-ja/注文の多い料理店.html"
+url = "https://www.aozora.gr.jp/cards/000081/files/43754_17659.html"
+title = "注文の多い料理店"
+author = "宮沢賢治"
+source = "青空文庫"
+license = "Public domain"
+
+[[files]]
+path = "novels-ja/日本国憲法.html"
+url = "https://www.aozora.gr.jp/cards/001528/files/474.html"
+title = "日本国憲法"
+source = "青空文庫"
+license = "Public domain"
+
+[[files]]
+path = "novels-en/alice-in-wonderland.txt"
+url = "https://www.gutenberg.org/cache/epub/11/pg11.txt"
+title = "Alice's Adventures in Wonderland"
+author = "Lewis Carroll"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "novels-en/pride-and-prejudice.txt"
+url = "https://www.gutenberg.org/cache/epub/1342/pg1342.txt"
+title = "Pride and Prejudice"
+author = "Jane Austen"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "novels-en/frankenstein.txt"
+url = "https://www.gutenberg.org/cache/epub/84/pg84.txt"
+title = "Frankenstein"
+author = "Mary Shelley"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "novels-en/alice-in-wonderland.epub"
+url = "https://www.gutenberg.org/ebooks/11.epub.noimages"
+title = "Alice's Adventures in Wonderland"
+author = "Lewis Carroll"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "novels-en/sherlock-holmes.epub"
+url = "https://www.gutenberg.org/ebooks/1661.epub.noimages"
+title = "The Adventures of Sherlock Holmes"
+author = "Arthur Conan Doyle"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "design-docs/rust-rfc-2094-nll.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/2094-nll.md"
+title = "RFC 2094: Non-lexical lifetimes"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-2394-async-await.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/2394-async_await.md"
+title = "RFC 2394: async/await"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/go-type-parameters.md"
+url = "https://raw.githubusercontent.com/golang/proposal/master/design/43651-type-parameters.md"
+title = "Type Parameters Proposal"
+source = "golang/proposal"
+license = "BSD-3-Clause"
+
+[[files]]
+path = "design-docs/pep-0008.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0008.rst"
+title = "PEP 8: Style Guide for Python Code"
+source = "python/peps"
+license = "Public domain"
+
+[[files]]
+path = "design-docs/pep-0484.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0484.rst"
+title = "PEP 484: Type Hints"
+source = "python/peps"
+license = "Public domain"
+
+[[files]]
+path = "design-docs/kep-753-sidecar-containers.md"
+url = "https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/sig-node/753-sidecar-containers/README.md"
+title = "KEP-753: Sidecar containers"
+source = "kubernetes/enhancements"
+license = "Apache-2.0"
+
+[[files]]
+path = "design-docs/postgres-nbtree.txt"
+url = "https://raw.githubusercontent.com/postgres/postgres/master/src/backend/access/nbtree/README"
+title = "Btree indexing README"
+source = "postgres/postgres"
+license = "PostgreSQL License"
+
+[[files]]
+path = "design-docs/sqlite-vfs-shm.txt"
+url = "https://raw.githubusercontent.com/sqlite/sqlite/master/doc/vfs-shm.txt"
+title = "SQLite shared-memory VFS design"
+source = "sqlite/sqlite"
+license = "Public domain"
+
+[[files]]
+path = "design-docs/mcp-architecture.mdx"
+url = "https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/main/docs/specification/2025-06-18/architecture/index.mdx"
+title = "MCP architecture"
+source = "modelcontextprotocol"
+license = "MIT"
+
+[[files]]
+path = "specs/rfc9110-http-semantics.txt"
+url = "https://www.rfc-editor.org/rfc/rfc9110.txt"
+title = "RFC 9110: HTTP Semantics"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/rfc9114-http3.html"
+url = "https://www.rfc-editor.org/rfc/rfc9114.html"
+title = "RFC 9114: HTTP/3"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/rfc9114-http3.pdf"
+url = "https://www.rfc-editor.org/rfc/rfc9114.pdf"
+title = "RFC 9114: HTTP/3"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/bitcoin.pdf"
+url = "https://bitcoin.org/bitcoin.pdf"
+title = "Bitcoin: A Peer-to-Peer Electronic Cash System"
+author = "Satoshi Nakamoto"
+source = "bitcoin.org"
+license = "MIT"
+
+[[files]]
+path = "specs/bitcoin-ja.pdf"
+url = "https://bitcoin.org/files/bitcoin-paper/bitcoin_jp.pdf"
+title = "ビットコイン：P2P 電子通貨システム"
+author = "Satoshi Nakamoto"
+source = "bitcoin.org"
+license = "MIT"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-overview.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/overview/_index.md"
+title = "Kubernetes とは何か"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-pods.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/workloads/pods/_index.md"
+title = "Pod"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-service.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/services-networking/service.md"
+title = "Service"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-deployment.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/workloads/controllers/deployment.md"
+title = "Deployment"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/rust-book-ownership.md"
+url = "https://raw.githubusercontent.com/rust-lang-ja/book-ja/master-ja/src/ch04-01-what-is-ownership.md"
+title = "所有権とは？"
+source = "rust-lang-ja/book-ja"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "gov-ja/DS-100_デジタル・ガバメント推進標準ガイドライン.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/54d8725e/20260715_resources_standard_guidelines_guideline_01.pdf"
+title = "DS-100 デジタル・ガバメント推進標準ガイドライン"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/標準ガイドライン群用語集.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/bb231f8c/20260715_resources_standard_guidelines_glossary_01.pdf"
+title = "標準ガイドライン群用語集"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/DS-200_セキュリティ・バイ・デザインガイドライン.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7e3e30b9/20240131_resources_standard_guidelines_guidelines_01.pdf"
+title = "DS-200 政府情報システムにおけるセキュリティ・バイ・デザインガイドライン"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/DS-203_サプライチェーン・リスク対策グッドプラクティス集.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/a547f9a6/20250630_resources_standard_guidelines_technical_report_01.pdf"
+title = "DS-203 政府情報システムにおけるサイバーセキュリティに係るサプライチェーン・リスクの課題整理及びその対策のグッドプラクティス集"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/DS-202_別添_CICDパイプラインによるIaC実装例.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/2aa40167/20250630_resources_standard_guidelines_technical_report_02.pdf"
+title = "DS-202 別添 CI/CD パイプラインによる Infrastructure as Code 実装例"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/ABACの実装例_AWS編.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/6cc40812/20230411_resources_standard_guidelines_glossary_01.pdf"
+title = "参考 ABAC の実装例 Amazon Web Services 編"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/ISMAP管理策基準.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/669b13b5/20220630_resources_standard_guidelines_outline_03.pdf"
+title = "参考資料 クラウドサービスが遵守すべき ISMAP 管理策基準"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/DS-512_本人確認ガイドライン_検討用ワークシート.xlsx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/37a398f4/20260224_resources_standard_guideline_identityverification_2.xlsx"
+title = "DS-512 本人確認ガイドライン解説書 参考資料 検討用ワークシート"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/処分通知等のデジタル化_検討フローチャート.xlsx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/fceb5ce3/20230411_resources_standard_guidelines_glossary_05.xlsx"
+title = "処分通知等のデジタル化に係る短期的手法例の検討フローチャート"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/オープンデータ基本指針.docx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f7fde41d-ffca-4b2a-9b25-94b8a701a037/d60bffd4/20240705_resources_data_guideline_02.docx"
+title = "オープンデータ基本指針"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/公共データ利用規約_第1.0版.docx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f7fde41d-ffca-4b2a-9b25-94b8a701a037/41722b25/20240705_resources_data_outline_06.docx"
+title = "公共データ利用規約(第1.0版)"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/公共データ利用規約_解説.docx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f7fde41d-ffca-4b2a-9b25-94b8a701a037/da0dcfc3/20240705_resources_data_outline_08.docx"
+title = "「公共データ利用規約(第1.0版)」の解説"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/Public_Data_License_v1.0.docx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f7fde41d-ffca-4b2a-9b25-94b8a701a037/2b1943f2/20241122_resource_open_data_01.docx"
+title = "Public Data License (Version 1.0)"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/委託契約書_サンプル.docx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f7fde41d-ffca-4b2a-9b25-94b8a701a037/9ac14278/20230331_resources_open_data_contract_sample_00.docx"
+title = "委託契約書(参考)"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/契約書アドオン.docx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f7fde41d-ffca-4b2a-9b25-94b8a701a037/9c76bd6f/20230331_resources_open_data_contract_addon_00.docx"
+title = "契約書アドオン(追加条文ひな形)"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/オープンデータ基本指針_概要.pptx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f7fde41d-ffca-4b2a-9b25-94b8a701a037/373b2eb7/20240705_resources_data_guideline_04.pptx"
+title = "オープンデータ基本指針 概要"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/オープンデータ手引き_簡易版.pptx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/8f4ecdeb-ff2d-4ebd-b6b7-31a44279f912/20210615_resources_data_simple_guide_03.pptx"
+title = "オープンデータ公開の手引き 簡易版"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/オープンデータサポート団体_支援依頼書.xlsx"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f7fde41d-ffca-4b2a-9b25-94b8a701a037/57a56692/20230124_resources_open_data_form_03.xlsx"
+title = "オープンデータサポート団体への支援依頼書"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"

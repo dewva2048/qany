@@ -43,4 +43,4 @@ def supported_extensions() -> list[str]:
     return sorted(_REGISTRY)
 
 
-from . import documents, plaintext  # noqa: E402,F401  (registers the built-in extractors)
+from . import plaintext, documents  # noqa: E402,F401  (registers the built-in extractors)

@@ -27,3 +27,16 @@ uv run pytest                              # テスト
 ```
 
 索引は `~/.local/share/query_any/index.sqlite` に作られる。
+
+## テスト用データセット
+
+公開ライセンスの文書 53 件(小説、設計書、仕様書、政府文書。txt / md / pdf / docx / pptx / xlsx / html / epub)を
+取得して、検索の品質を確かめられる。文書そのものはリポジトリに含めず、一覧だけを管理する。
+
+```bash
+uv run python scripts/fetch_dataset.py   # datasets/manifest.toml の文書を datasets/corpus/ に取得(約 19MB)
+uv run python scripts/eval_queries.py    # datasets/queries.toml の正解付きクエリを実行し、種類別の的中率を表示
+```
+
+評価用の索引は `datasets/index.sqlite` に作られ、普段使う索引とは別になる。
+同じ索引を CLI で試すには、`QANY_DB=datasets/index.sqlite uv run qany search メロス` のように指定する。

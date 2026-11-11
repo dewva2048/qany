@@ -1,0 +1,242 @@
+# Evaluation queries for the test corpus (datasets/manifest.toml).
+#
+# A query counts as a hit when any of the top results has a file name containing one of
+# the `expect` strings. Categories:
+#   keyword       the query words appear verbatim in the document
+#   short         Japanese terms of one or two characters (trigram cannot index these)
+#   format        the answer is in a non-plain-text format (xlsx, pptx, epub, Shift_JIS HTML)
+#   ruby          the phrase is interrupted by Aozora ruby markup such as 下人《げにん》
+#   semantic      the document uses different words than the query
+#   cross-lingual the query and the document are in different languages
+
+# --- keyword ---------------------------------------------------------------
+
+[[queries]]
+category = "keyword"
+query = "メロスは激怒した"
+expect = ["走れメロス"]
+
+[[queries]]
+category = "keyword"
+query = "名前はまだ無い"
+expect = ["吾輩は猫である"]
+
+[[queries]]
+category = "keyword"
+query = "親譲りの無鉄砲"
+expect = ["坊っちゃん"]
+
+[[queries]]
+category = "keyword"
+query = "カムパネルラ"
+expect = ["銀河鉄道の夜"]
+
+[[queries]]
+category = "keyword"
+query = "戦争の放棄"
+expect = ["日本国憲法"]
+
+[[queries]]
+category = "keyword"
+query = "セキュリティ・バイ・デザイン"
+expect = ["DS-200"]
+
+[[queries]]
+category = "keyword"
+query = "サプライチェーン"
+expect = ["DS-203"]
+
+[[queries]]
+category = "keyword"
+query = "ABAC"
+expect = ["ABACの実装例"]
+
+[[queries]]
+category = "keyword"
+query = "委託業務"
+expect = ["委託契約書"]
+
+[[queries]]
+category = "keyword"
+query = "所有権"
+expect = ["rust-book-ownership"]
+
+[[queries]]
+category = "keyword"
+query = "proof-of-work"
+expect = ["bitcoin.pdf"]
+
+[[queries]]
+category = "keyword"
+query = "non-lexical lifetimes"
+expect = ["rust-rfc-2094"]
+
+[[queries]]
+category = "keyword"
+query = "sidecar"
+expect = ["kep-753"]
+
+[[queries]]
+category = "keyword"
+query = "QPACK"
+expect = ["rfc9114"]
+
+[[queries]]
+category = "keyword"
+query = "Elizabeth Bennet"
+expect = ["pride-and-prejudice"]
+
+[[queries]]
+category = "keyword"
+query = "White Rabbit"
+expect = ["alice-in-wonderland"]
+
+[[queries]]
+category = "keyword"
+query = "type hints"
+expect = ["pep-0484"]
+
+# --- short -----------------------------------------------------------------
+
+[[queries]]
+category = "short"
+query = "李徴"
+expect = ["山月記"]
+
+[[queries]]
+category = "short"
+query = "下人"
+expect = ["羅生門"]
+
+[[queries]]
+category = "short"
+query = "Pod"
+expect = ["kubernetes-pods"]
+
+[[queries]]
+category = "short"
+query = "契約 納品"
+expect = ["契約書アドオン", "委託契約書"]
+
+# --- format ----------------------------------------------------------------
+
+[[queries]]
+category = "format"
+query = "検討用ワークシート"
+expect = [".xlsx"]
+
+[[queries]]
+category = "format"
+query = "支援依頼自治体"
+expect = ["支援依頼書.xlsx"]
+
+[[queries]]
+category = "format"
+query = "オープンデータ・バイ・デザイン"
+expect = [".pptx"]
+
+[[queries]]
+category = "format"
+query = "Scandal in Bohemia"
+expect = ["sherlock-holmes.epub"]
+
+[[queries]]
+category = "format"
+query = "山猫軒"
+expect = ["注文の多い料理店.html"]
+
+# --- ruby ------------------------------------------------------------------
+
+[[queries]]
+category = "ruby"
+query = "一人の下人が、羅生門の下で雨やみを待っていた"
+expect = ["羅生門"]
+
+[[queries]]
+category = "ruby"
+query = "私はその人を常に先生と呼んでいた"
+expect = ["こころ"]
+
+[[queries]]
+category = "ruby"
+query = "恥の多い生涯を送って来ました"
+expect = ["人間失格"]
+
+# --- semantic --------------------------------------------------------------
+
+[[queries]]
+category = "semantic"
+query = "国民主権"
+expect = ["日本国憲法"]
+
+[[queries]]
+category = "semantic"
+query = "友人を人質に残して妹の結婚式へ走る話"
+expect = ["走れメロス"]
+
+[[queries]]
+category = "semantic"
+query = "猫の目線で人間を観察する小説"
+expect = ["吾輩は猫である"]
+
+[[queries]]
+category = "semantic"
+query = "詩人が虎になってしまう物語"
+expect = ["山月記"]
+
+[[queries]]
+category = "semantic"
+query = "クラウドサービスの安全性を評価する政府の制度の基準"
+expect = ["ISMAP"]
+
+[[queries]]
+category = "semantic"
+query = "行政が公開したデータを自由に使ってよい条件"
+expect = ["公共データ利用規約", "オープンデータ基本指針"]
+
+[[queries]]
+category = "semantic"
+query = "コンテナをまとめて動かす最小の単位"
+expect = ["kubernetes-pods"]
+
+[[queries]]
+category = "semantic"
+query = "同じお金を二回使われないようにする仕組み"
+expect = ["bitcoin-ja"]
+
+[[queries]]
+category = "semantic"
+query = "a scientist builds a living creature and regrets it"
+expect = ["frankenstein"]
+
+# --- cross-lingual ---------------------------------------------------------
+
+[[queries]]
+category = "cross-lingual"
+query = "Python のコードの書き方の規約"
+expect = ["pep-0008"]
+
+[[queries]]
+category = "cross-lingual"
+query = "借用チェッカーの改善提案"
+expect = ["rust-rfc-2094"]
+
+[[queries]]
+category = "cross-lingual"
+query = "Go のジェネリクスの設計"
+expect = ["go-type-parameters"]
+
+[[queries]]
+category = "cross-lingual"
+query = "ウサギを追いかけて穴に落ちる少女"
+expect = ["alice-in-wonderland"]
+
+[[queries]]
+category = "cross-lingual"
+query = "HTTP のステータスコードの意味"
+expect = ["rfc9110"]
+
+[[queries]]
+category = "cross-lingual"
+query = "B木インデックスのページ分割"
+expect = ["postgres-nbtree"]

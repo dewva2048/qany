@@ -25,3 +25,6 @@ dist/
 # 環境変数
 .env
 .env.*
+
+# テスト用コーパス(scripts/fetch_dataset.py で取得する。再配布しない)
+datasets/corpus/

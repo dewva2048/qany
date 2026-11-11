@@ -73,3 +73,13 @@ def test_removing_source_drops_its_index(docs, store, reindex):
     assert store.remove_source("docs")
     assert store.stats() == {"files_by_status": {}, "files_by_ext": {}, "chunks": 0}
     assert store.db.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0] == 0
+
+
+def test_html_is_decoded_with_its_declared_charset(docs, store, reindex):
+    page = '<html><head><meta charset="Shift_JIS"><title>題名</title></head><body><p>東京の検索</p></body></html>'
+    (docs / "sjis.html").write_bytes(page.encode("cp932"))
+    (docs / "utf8.html").write_bytes(page.replace("Shift_JIS", "utf-8").encode("utf-8"))
+    reindex()
+    rows = store.db.execute("SELECT text FROM chunks").fetchall()
+    assert len(rows) == 2
+    assert all("東京の検索" in r["text"] for r in rows)
