@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qany</title>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f5f6f8; --border: #dcdfe4; --text: #1d2129; --muted: #6b7280;
+    --accent: #2563eb; --select: #e3edff; --mark: #ffe58a; --mark-text: #1d2129; --error: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17191d; --panel: #1f2227; --border: #33373f; --text: #e6e8ec; --muted: #9aa1ad;
+      --accent: #6ea8fe; --select: #26364f; --mark: #806a12; --mark-text: #fff6cf; --error: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header { padding: 10px 12px 8px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #q {
+    flex: 1; min-width: 200px; font-size: 16px; padding: 7px 10px; color: var(--text);
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; outline: none;
+  }
+  #q:focus { border-color: var(--accent); }
+  .filters { margin-top: 8px; color: var(--muted); }
+  .filters label { cursor: pointer; white-space: nowrap; }
+  #ext {
+    width: 130px; padding: 3px 6px; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 4px;
+  }
+  button {
+    font: inherit; padding: 4px 10px; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 5px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  #index-info { margin-left: auto; color: var(--muted); }
+  main { flex: 1; display: flex; min-height: 0; }
+  #list { flex: 1 1 58%; overflow: auto; min-width: 0; }
+  #preview {
+    flex: 1 1 42%; border-left: 1px solid var(--border); display: none; flex-direction: column; min-width: 0;
+  }
+  #preview.open { display: flex; }
+  #preview-head { padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  #preview-name { font-weight: 600; word-break: break-all; }
+  #preview-path { color: var(--muted); font-size: 12px; word-break: break-all; margin: 2px 0 6px; }
+  #preview-text {
+    flex: 1; overflow: auto; margin: 0; padding: 10px 12px; white-space: pre-wrap; word-break: break-word;
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, "Hiragino Sans", monospace;
+  }
+  .section {
+    position: sticky; top: 0; z-index: 1; padding: 4px 12px; font-size: 12px; font-weight: 600;
+    color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .item { padding: 6px 12px; border-bottom: 1px solid var(--border); cursor: default; }
+  .item.selected { background: var(--select); }
+  .item-top { display: flex; gap: 2px 10px; align-items: baseline; flex-wrap: wrap; }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: min(220px, 100%); }
+  .badge {
+    font-size: 11px; padding: 0 5px; border: 1px solid var(--border); border-radius: 3px;
+    color: var(--muted); white-space: nowrap;
+  }
+  .meta { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .path { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .snippet { margin-top: 2px; font-size: 12px; overflow-wrap: anywhere; }
+  mark { background: var(--mark); color: var(--mark-text); border-radius: 2px; padding: 0 1px; }
+  .empty { padding: 28px 12px; color: var(--muted); text-align: center; }
+  .error { color: var(--error); }
+  footer {
+    padding: 5px 12px; border-top: 1px solid var(--border); background: var(--panel);
+    color: var(--muted); font-size: 12px; display: flex; gap: 14px; overflow: hidden;
+  }
+  #summary { white-space: nowrap; }
+  #commands {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <input id="q" type="search" placeholder="検索語を入力(空白で区切ると複数の語)" autofocus autocomplete="off" spellcheck="false">
+  </div>
+  <div class="row filters">
+    <label><input type="radio" name="kind" value="all" checked> すべて</label>
+    <label><input type="radio" name="kind" value="name"> ファイル名</label>
+    <label><input type="radio" name="kind" value="text"> 内容</label>
+    <label title="語の一致と意味の近さを組み合わせる。Enter で検索"><input type="radio" name="kind" value="hybrid"> ハイブリッド</label>
+    <label title="意味の近さで探す。Enter で検索"><input type="radio" name="kind" value="semantic"> 意味</label>
+    <label>拡張子 <input id="ext" placeholder="pdf,md" autocomplete="off" spellcheck="false"></label>
+    <span id="index-info"></span>
+    <button id="reindex" title="qany index を実行">索引を更新</button>
+  </div>
+</header>
+<main>
+  <div id="list"><div class="empty">検索語を入力してください。↑↓ で選択、Enter で開きます。</div></div>
+  <aside id="preview">
+    <div id="preview-head">
+      <div id="preview-name"></div>
+      <div id="preview-path"></div>
+      <div class="row">
+        <button id="open">開く</button>
+        <button id="reveal">Finder で表示</button>
+        <button id="copy">パスをコピー</button>
+      </div>
+    </div>
+    <pre id="preview-text"></pre>
+  </aside>
+</main>
+<footer><span id="summary"></span><span id="commands"></span></footer>
+
+<script>
+const TOKEN = "__QANY_TOKEN__";
+const $ = (id) => document.getElementById(id);
+const SECTIONS = { name: "ファイル名の一致", text: "内容の一致", hybrid: "ハイブリッド", semantic: "意味の近さ" };
+// These load an embedding model on every call (seconds), so they run on Enter, not while typing.
+const SLOW_KINDS = new Set(["hybrid", "semantic"]);
+let searched = null; // the input the list currently reflects
+let items = [];      // flattened results currently shown
+let selected = -1;
+let generation = 0;  // increases with every search so stale responses are dropped
+let previewGeneration = 0;
+let inFlight = null; // AbortController of the running search
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { "X-Qany-Token": TOKEN, "Content-Type": "application/json" },
+  });
+  return response.json();
+}
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function marked(snippet) {
+  return escapeHtml(snippet).replaceAll("&lt;&lt;", "<mark>").replaceAll("&gt;&gt;", "</mark>");
+}
+
+function humanSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024, unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
+  return value.toFixed(1) + " " + units[unit];
+}
+
+function shortPath(path) {
+  return path.replace(/^\/Users\/[^/]+/, "~");
+}
+
+function currentKind() {
+  return document.querySelector('input[name="kind"]:checked').value;
+}
+
+function signature() {
+  return [$("q").value.trim(), $("ext").value.trim(), currentKind()].join("\n");
+}
+
+async function search() {
+  const query = $("q").value.trim();
+  const mine = ++generation;
+  searched = signature();
+  // Cancel the previous search: unfinished requests would otherwise use up the
+  // browser's connections to this server and delay the newest one.
+  if (inFlight) inFlight.abort();
+  const controller = inFlight = new AbortController();
+  if (!query) {
+    items = []; selected = -1;
+    $("list").innerHTML = '<div class="empty">検索語を入力してください。↑↓ で選択、Enter で開きます。</div>';
+    $("summary").textContent = ""; $("commands").textContent = "";
+    closePreview();
+    return;
+  }
+  const kinds = currentKind() === "all" ? ["name", "text"] : [currentKind()];
+  const ext = $("ext").value.trim();
+  const started = performance.now();
+  // Each kind is shown as soon as it answers, so the fast one does not wait for the slow one.
+  const responses = kinds.map(() => null);
+  await Promise.all(kinds.map(async (kind, index) => {
+    const params = new URLSearchParams({ q: query, kind, n: kind === "name" && kinds.length > 1 ? "8" : "30" });
+    if (ext) params.set("ext", ext);
+    const response = await api("/api/search?" + params, { signal: controller.signal })
+      .catch((e) => ({ error: String(e), command: "", data: null }));
+    if (mine !== generation) return;
+    responses[index] = response;
+    render(kinds, responses, Math.round(performance.now() - started));
+  }));
+}
+
+function render(kinds, responses, totalMs) {
+  const list = $("list");
+  const keep = selected >= 0 && items[selected] ? items[selected].kind + "\n" + items[selected].path : null;
+  const pending = responses.some((r) => r === null);
+  list.innerHTML = "";
+  items = []; selected = -1;
+  kinds.forEach((kind, index) => {
+    const response = responses[index] || { data: null, pending: true };
+    const results = response.data ? response.data.results : [];
+    if (kinds.length > 1 || response.error) {
+      const head = document.createElement("div");
+      head.className = "section";
+      head.textContent = response.pending
+        ? `${SECTIONS[kind]}(検索中…)`
+        : `${SECTIONS[kind]}(${results.length} 件、${response.elapsed_ms ?? "-"} ms)`;
+      list.appendChild(head);
+    }
+    if (response.error) {
+      const error = document.createElement("div");
+      error.className = "empty error";
+      error.textContent = response.error;
+      list.appendChild(error);
+    }
+    for (const result of results) {
+      const position = items.length;
+      items.push({ kind, ...result });
+      list.appendChild(itemElement(kind, result, position));
+    }
+  });
+  const done = responses.filter(Boolean);
+  if (!items.length && !pending && !done.some((r) => r.error)) {
+    list.innerHTML = '<div class="empty">一致するものはありません。</div>';
+  }
+  $("summary").textContent = `${items.length} 件 / ${totalMs} ms` + (pending ? "(検索中…)" : "");
+  $("commands").textContent = done.map((r) => "$ " + r.command).join("   ");
+  $("commands").title = done.map((r) => r.command).join("\n");
+  // Keep the selection when a later section arrives; otherwise select the first result.
+  const again = keep ? items.findIndex((item) => item.kind + "\n" + item.path === keep) : -1;
+  if (again >= 0) markSelected(again);
+  else if (items.length) select(0, false);
+  else if (!pending) closePreview();
+}
+
+function markSelected(position) {
+  selected = position;
+  const element = document.querySelectorAll("#list .item")[position];
+  if (element) element.classList.add("selected");
+}
+
+function itemElement(kind, result, position) {
+  const element = document.createElement("div");
+  element.className = "item";
+  const match = result.match;
+  let where = "";
+  const content = kind !== "name";
+  if (content) where = match.page != null ? `p.${match.page}` : `L${match.line}`;
+  const badge = result.is_dir ? "フォルダ" : (result.ext || "-");
+  const meta = [where, result.is_dir ? "" : humanSize(result.size), result.modified.slice(0, 10)];
+  if (content) meta.push("score " + result.score.toFixed(kind === "hybrid" ? 4 : 2));
+  if (result.ranks) {
+    const ranks = [["text", "語"], ["semantic", "意味"]].filter(([key]) => result.ranks[key]);
+    meta.push(ranks.map(([key, label]) => `${label} ${result.ranks[key]} 位`).join(" / "));
+  }
+  element.innerHTML = `
+    <div class="item-top">
+      <span class="name">${kind === "name" ? marked(match.snippet) : escapeHtml(result.name)}</span>
+      <span class="badge">${escapeHtml(badge)}</span>
+      <span class="meta">${escapeHtml(meta.filter(Boolean).join(" ・ "))}</span>
+    </div>
+    <div class="path">${escapeHtml(shortPath(result.path))}</div>
+    ${content ? `<div class="snippet">${match.heading ? `<span class="badge">${escapeHtml(match.heading)}</span> ` : ""}${marked(match.snippet)}</div>` : ""}`;
+  element.addEventListener("click", () => select(position, false));
+  element.addEventListener("dblclick", () => openPath(result.path, false));
+  return element;
+}
+
+function select(position, scroll = true) {
+  const elements = document.querySelectorAll("#list .item");
+  if (selected >= 0 && elements[selected]) elements[selected].classList.remove("selected");
+  selected = position;
+  const element = elements[position];
+  if (!element) return;
+  element.classList.add("selected");
+  if (scroll) element.scrollIntoView({ block: "nearest" });
+  showPreview(items[position]);
+}
+
+function closePreview() {
+  $("preview").classList.remove("open");
+}
+
+async function showPreview(item) {
+  const mine = ++previewGeneration;
+  $("preview").classList.add("open");
+  $("preview-name").textContent = item.name;
+  $("preview-path").textContent = shortPath(item.path);
+  const target = $("preview-text");
+  target.classList.remove("error");
+  const content = item.kind !== "name";
+  if (!content) {
+    target.textContent = item.is_dir ? "(フォルダ)" : "(ファイル名の一致。内容は、索引済みのファイルだけ表示できます)";
+    if (item.is_dir) return;
+  } else {
+    target.textContent = "読み込み中…";
+  }
+  const params = new URLSearchParams({ path: item.path });
+  const match = item.match;
+  if (content) {
+    if (match.page != null) params.set("page", match.page);
+    else params.set("lines", `${Math.max(1, match.line - 15)}-${match.line + 60}`);
+  } else {
+    params.set("lines", "1-80");
+  }
+  const response = await api("/api/get?" + params);
+  if (mine !== previewGeneration) return;
+  if (!response.data) {
+    if (content) {
+      target.classList.add("error");
+      target.textContent = response.error || "取得できませんでした";
+    }
+    return;
+  }
+  const terms = $("q").value.trim().split(/\s+/).filter(Boolean);
+  let html = escapeHtml(response.data.text);
+  if (terms.length) {
+    const pattern = terms.map((t) => escapeHtml(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    html = html.replace(new RegExp(pattern, "gi"), (m) => `<mark>${m}</mark>`);
+  }
+  const head = content && match.page != null ? `— ${match.page} ページ —\n` : "";
+  target.innerHTML = escapeHtml(head) + html;
+  const first = target.querySelector("mark");
+  if (first) first.scrollIntoView({ block: "center" }); else target.scrollTop = 0;
+}
+
+function openPath(path, reveal) {
+  api("/api/open", { method: "POST", body: JSON.stringify({ path, reveal }) });
+}
+
+async function refreshStatus() {
+  const response = await api("/api/status");
+  if (!response.data) { $("index-info").textContent = response.error || ""; return; }
+  const data = response.data;
+  const files = Object.values(data.files_by_status).reduce((a, b) => a + b, 0);
+  const failed = data.files_by_status.failed || 0;
+  $("index-info").textContent =
+    `索引: ${data.sources.length} フォルダ、${files} ファイル` + (failed ? `(失敗 ${failed})` : "");
+  $("index-info").title = data.sources.map((s) => `${s.name}: ${s.path}`).join("\n") || "qany source add <dir> で登録";
+}
+
+let timer = null;
+let lastInput = "";
+function scheduleSearch() {
+  // Several events can report the same edit; search only when the text really changed.
+  const current = $("q").value + "\n" + $("ext").value;
+  if (current === lastInput) return;
+  lastInput = current;
+  clearTimeout(timer);
+  if (SLOW_KINDS.has(currentKind())) {
+    $("summary").textContent = "Enter で検索";
+    return;
+  }
+  timer = setTimeout(search, 150);
+}
+
+function kindChanged() {
+  if (SLOW_KINDS.has(currentKind())) {
+    $("summary").textContent = $("q").value.trim() ? "Enter で検索" : "";
+    $("q").focus();
+  } else {
+    search();
+  }
+}
+
+for (const id of ["q", "ext"]) {
+  for (const type of ["input", "keyup", "change", "search"]) $(id).addEventListener(type, scheduleSearch);
+}
+document.querySelectorAll('input[name="kind"]').forEach((radio) => radio.addEventListener("change", kindChanged));
+$("open").addEventListener("click", () => selected >= 0 && openPath(items[selected].path, false));
+$("reveal").addEventListener("click", () => selected >= 0 && openPath(items[selected].path, true));
+$("copy").addEventListener("click", async () => {
+  if (selected < 0) return;
+  await navigator.clipboard.writeText(items[selected].path);
+  $("copy").textContent = "コピーしました";
+  setTimeout(() => ($("copy").textContent = "パスをコピー"), 1200);
+});
+$("reindex").addEventListener("click", async () => {
+  const button = $("reindex");
+  button.disabled = true; button.textContent = "更新中…";
+  const response = await api("/api/index", { method: "POST", body: "{}" });
+  button.disabled = false; button.textContent = "索引を更新";
+  $("commands").textContent = "$ " + response.command + (response.error ? "  → " + response.error : "");
+  await refreshStatus();
+  search();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.isComposing) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (!items.length) return;
+    event.preventDefault();
+    const next = Math.min(items.length - 1, Math.max(0, selected + (event.key === "ArrowDown" ? 1 : -1)));
+    select(next);
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    // Enter runs the search when the input changed since the last one; otherwise it opens the file.
+    if (signature() !== searched && $("q").value.trim()) {
+      clearTimeout(timer);
+      $("summary").textContent = "検索中…";
+      search();
+    } else if (selected >= 0) {
+      openPath(items[selected].path, event.metaKey);
+    }
+  } else if (event.key === "Escape") {
+    $("q").focus(); $("q").select();
+  }
+});
+
+refreshStatus();
+</script>
+</body>
+</html>

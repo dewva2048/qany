@@ -30,12 +30,15 @@ Extractor = Callable[[Path], Extraction]
 _REGISTRY: dict[str, tuple[str, Extractor]] = {}
 
 
-def register(name: str, extensions: list[str], func: Extractor) -> None:
+def register(name: str, version: int, extensions: list[str], func: Extractor) -> None:
+    """Register an extractor. Bump `version` whenever its output changes, so that
+    files indexed by the older version are extracted again on the next index run."""
     for ext in extensions:
-        _REGISTRY[ext.lower()] = (name, func)
+        _REGISTRY[ext.lower()] = (f"{name}@{version}", func)
 
 
 def extractor_for(ext: str) -> tuple[str, Extractor] | None:
+    """Return the versioned extractor name (e.g. "markdown@1") and function for an extension."""
     return _REGISTRY.get(ext.lower())
 
 

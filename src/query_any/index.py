@@ -32,6 +32,52 @@ class IndexReport:
         return asdict(self)
 
 
+@dataclass
+class EmbedReport:
+    model: str
+    embedded: int = 0
+    reset: bool = False
+    elapsed_ms: int = 0
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def embedding_text(name: str, heading: str | None, text: str) -> str:
+    """The text embedded for a chunk: the chunk prefixed with its file name and heading.
+
+    A chunk cut out of a document rarely says what the document is, so this context
+    is what lets a query about the document as a whole find it.
+    """
+    context = name + (f" / {heading}" if heading else "")
+    return f"{context}\n{text}"
+
+
+def embed_pending(
+    store: Store,
+    embedder,
+    *,
+    batch: int = 64,
+    progress: Callable[[int, int], None] | None = None,
+) -> EmbedReport:
+    """Embed every chunk that has no vector yet."""
+    started = time.perf_counter()
+    report = EmbedReport(model=embedder.name)
+    report.reset = store.init_vectors(embedder.name, embedder.dimensions)
+    total = store.vector_counts()[1]
+    while rows := store.pending_vectors(batch):
+        vectors = embedder.embed_documents(
+            [embedding_text(r["name"], r["heading"], r["text"]) for r in rows]
+        )
+        store.add_vectors(list(zip((r["id"] for r in rows), vectors)))
+        store.commit()
+        report.embedded += len(rows)
+        if progress:
+            progress(report.embedded, total)
+    report.elapsed_ms = round((time.perf_counter() - started) * 1000)
+    return report
+
+
 def _hash_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as f:
@@ -72,7 +118,9 @@ def index_source(
         key = str(path)
         seen.add(key)
         row = store.get_file(key)
-        if row and not full and row["size"] == stat.st_size and row["mtime_ns"] == stat.st_mtime_ns:
+        # A file indexed by another extractor version is extracted again even if unchanged.
+        reusable = row is not None and not full and row["extractor"] == extractor_name
+        if reusable and row["size"] == stat.st_size and row["mtime_ns"] == stat.st_mtime_ns:
             report.unchanged += 1
             continue
 
@@ -82,7 +130,7 @@ def index_source(
             digest = _hash_file(path)
         except OSError:
             continue
-        if row and not full and row["hash"] == digest and row["status"] != "failed":
+        if reusable and row["hash"] == digest and row["status"] != "failed":
             store.touch_file(row["id"], stat.st_size, stat.st_mtime_ns)
             report.unchanged += 1
             continue
@@ -128,5 +176,7 @@ def index_source(
         report.removed += 1
 
     store.commit()
+    if report.updated or report.removed:
+        store.compact()
     report.elapsed_ms = round((time.perf_counter() - started) * 1000)
     return report

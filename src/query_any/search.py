@@ -105,7 +105,7 @@ def _result(row, score: float, terms: list[str]) -> dict:
     snippet, position = _snippet(row["text"], terms)
     line = row["line_start"] + row["text"].count("\n", 0, position)
     heading = row["heading"]
-    if row["extractor"] != "text":
+    if not row["extractor"].startswith("text@"):
         # The chunk's heading is the one in effect at its start; prefer a later one above the match.
         inner = _HEADING.findall(row["text"][:position])
         if inner:
@@ -115,6 +115,7 @@ def _result(row, score: float, terms: list[str]) -> dict:
         "name": row["name"],
         "ext": row["ext"],
         "source": row["source"],
+        "is_dir": False,
         "size": row["size"],
         "modified": datetime.fromtimestamp(row["mtime_ns"] / 1e9).astimezone().isoformat(timespec="seconds"),
         "score": round(score, 4),
@@ -171,6 +172,118 @@ def search_text(
         "kind": "text",
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
         "results": list(results.values())[:limit],
+    }
+
+
+# sqlite-vec rejects a k above 4096 in a KNN query.
+_MAX_NEIGHBORS = 4096
+
+
+class NoVectors(Exception):
+    """Semantic search was requested but the index holds no usable vectors."""
+
+
+def search_semantic(
+    store: Store,
+    embedder,
+    query: str,
+    *,
+    limit: int = 10,
+    source: str | None = None,
+    exts: list[str] | None = None,
+) -> dict:
+    """Search by meaning. Returns one result per file, using its nearest chunk;
+    the score is the cosine similarity between the query and that chunk."""
+    started = time.perf_counter()
+    stored = store.vector_model()
+    if stored is None or store.vector_counts()[0] == 0:
+        raise NoVectors("no embeddings in the index; run `qany index`")
+    if stored != (embedder.name, embedder.dimensions):
+        raise NoVectors(
+            f"the index was embedded with {stored[0]}, not {embedder.name}; run `qany index` to re-embed"
+        )
+
+    results: dict[int, dict] = {}
+    terms = parse_terms(query)
+    if terms:
+        vector = embedder.embed_query(query)
+        extra_where, extra_params = _filters(source, exts)
+        total = store.vector_counts()[0]
+        k = limit * 8
+        # The nearest chunks can all belong to a few long files, and filters are applied
+        # after the lookup, so widen the lookup until enough distinct files are found.
+        while True:
+            k = min(k, total, _MAX_NEIGHBORS)
+            nearest = store.nearest_chunks(vector, k)
+            distances = dict(nearest)
+            ids = ",".join(str(chunk_id) for chunk_id, _ in nearest)
+            sql = _SELECT.format(
+                score="0.0",
+                tables="chunks c",
+                where=" AND ".join([f"c.id IN ({ids or 'NULL'})"] + extra_where),
+            )
+            rows = sorted(store.db.execute(sql, extra_params), key=lambda r: distances[r["id"]])
+            results.clear()
+            for row in rows:
+                if row["file_id"] not in results:
+                    results[row["file_id"]] = _result(row, 1 - distances[row["id"]], terms)
+                if len(results) >= limit:
+                    break
+            if len(results) >= limit or k >= min(total, _MAX_NEIGHBORS):
+                break
+            k *= 4
+
+    return {
+        "query": query,
+        "kind": "semantic",
+        "model": embedder.name,
+        "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+        "results": list(results.values()),
+    }
+
+
+# Reciprocal rank fusion constant; 60 is the value from the original paper and common practice.
+_RRF_K = 60
+# How many files each search contributes to the fusion.
+_FUSION_DEPTH = 30
+
+
+def search_hybrid(
+    store: Store,
+    embedder,
+    query: str,
+    *,
+    limit: int = 10,
+    source: str | None = None,
+    exts: list[str] | None = None,
+) -> dict:
+    """Fuse full-text and semantic results with reciprocal rank fusion.
+
+    The score is the fused value; `ranks` records where each search placed the file.
+    """
+    started = time.perf_counter()
+    text = search_text(store, query, limit=_FUSION_DEPTH, source=source, exts=exts)["results"]
+    semantic = search_semantic(
+        store, embedder, query, limit=_FUSION_DEPTH, source=source, exts=exts
+    )["results"]
+
+    fused: dict[str, dict] = {}
+    for kind, ranking in (("text", text), ("semantic", semantic)):
+        for rank, result in enumerate(ranking, start=1):
+            # The full-text result comes first, so its highlighted snippet is the one kept.
+            entry = fused.setdefault(result["path"], {**result, "score": 0.0, "ranks": {}})
+            entry["score"] += 1 / (_RRF_K + rank)
+            entry["ranks"][kind] = rank
+    results = sorted(fused.values(), key=lambda r: -r["score"])[:limit]
+    for result in results:
+        result["score"] = round(result["score"], 4)
+
+    return {
+        "query": query,
+        "kind": "hybrid",
+        "model": embedder.name,
+        "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+        "results": results,
     }
 
 

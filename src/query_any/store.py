@@ -4,7 +4,11 @@ import sqlite3
 import time
 from pathlib import Path
 
+import sqlite_vec
+
 SCHEMA_VERSION = "1"
+# Shrinking rewrites the whole file, so it only runs when this share of it is unused.
+_VACUUM_FREE_RATIO = 0.3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -61,6 +65,11 @@ class Store:
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(db_path))
         self.db.row_factory = sqlite3.Row
+        # chunks_vec is a sqlite-vec table, and the trigger that cleans it up fires on
+        # every chunk delete, so the extension must be loaded on every connection.
+        self.db.enable_load_extension(True)
+        sqlite_vec.load(self.db)
+        self.db.enable_load_extension(False)
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)
@@ -152,6 +161,86 @@ class Store:
         return self.db.execute(
             "SELECT * FROM chunks WHERE file_id = ? ORDER BY seq", (file_id,)
         ).fetchall()
+
+    # vectors
+
+    def vector_model(self) -> tuple[str, int] | None:
+        """The embedding model the stored vectors were made with, and its dimensions."""
+        rows = dict(
+            self.db.execute("SELECT key, value FROM meta WHERE key LIKE 'embedding_%'").fetchall()
+        )
+        if "embedding_model" not in rows:
+            return None
+        return rows["embedding_model"], int(rows["embedding_dimensions"])
+
+    def init_vectors(self, model: str, dimensions: int) -> bool:
+        """Prepare vector storage for `model`. Returns True if existing vectors were discarded,
+        which happens when the model changed: vectors of different models are not comparable."""
+        current = self.vector_model()
+        if current == (model, dimensions):
+            return False
+        self.db.execute("DROP TRIGGER IF EXISTS chunks_vec_ad")
+        self.db.execute("DROP TABLE IF EXISTS chunks_vec")
+        self.db.execute(
+            f"CREATE VIRTUAL TABLE chunks_vec USING vec0(embedding float[{int(dimensions)}] distance_metric=cosine)"
+        )
+        self.db.execute(
+            """CREATE TRIGGER chunks_vec_ad AFTER DELETE ON chunks BEGIN
+                   DELETE FROM chunks_vec WHERE rowid = old.id;
+               END"""
+        )
+        self.db.executemany(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)",
+            [("embedding_model", model), ("embedding_dimensions", str(dimensions))],
+        )
+        self.db.commit()
+        return current is not None
+
+    def pending_vectors(self, limit: int | None = None) -> list[sqlite3.Row]:
+        """Chunks that have no vector yet, with what is needed to build their embedding text."""
+        sql = """SELECT c.id, c.text, c.heading, f.name
+                 FROM chunks c JOIN files f ON f.id = c.file_id
+                 WHERE c.id NOT IN (SELECT rowid FROM chunks_vec)
+                 ORDER BY c.id"""
+        if limit is not None:
+            sql += f" LIMIT {int(limit)}"
+        return self.db.execute(sql).fetchall()
+
+    def add_vectors(self, vectors: list[tuple[int, bytes]]) -> None:
+        self.db.executemany("INSERT INTO chunks_vec(rowid, embedding) VALUES (?, ?)", vectors)
+
+    def vector_counts(self) -> tuple[int, int]:
+        """Return (chunks with a vector, chunks without one)."""
+        chunks = self.db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        if self.vector_model() is None:
+            return 0, chunks
+        stored = self.db.execute("SELECT COUNT(*) FROM chunks_vec").fetchone()[0]
+        return stored, chunks - stored
+
+    def nearest_chunks(self, vector: bytes, k: int) -> list[tuple[int, float]]:
+        """Return (chunk id, cosine distance) of the k nearest vectors."""
+        # The distance is NULL when either vector has zero length; treat that as unrelated.
+        return [
+            (r[0], r[1] if r[1] is not None else 1.0)
+            for r in self.db.execute(
+                "SELECT rowid, distance FROM chunks_vec WHERE embedding MATCH ? AND k = ?",
+                (vector, k),
+            )
+        ]
+
+    def compact(self) -> None:
+        """Merge the full-text index, dropping the delete markers left by replaced chunks.
+
+        Without this the index roughly doubles after a full re-index. When much of the
+        file is left unused afterwards, it is also shrunk.
+        """
+        self.db.execute("INSERT INTO chunks_fts(chunks_fts) VALUES ('optimize')")
+        self.db.commit()
+        pages = self.db.execute("PRAGMA page_count").fetchone()[0]
+        free = self.db.execute("PRAGMA freelist_count").fetchone()[0]
+        if pages and free / pages > _VACUUM_FREE_RATIO:
+            self.db.execute("VACUUM")
+            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     def stats(self) -> dict:
         by_status = {

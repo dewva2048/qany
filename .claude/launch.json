@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "qany-gui-corpus",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["QANY_DB=datasets/index.sqlite", "uv", "run", "qany", "gui", "--no-open", "--port", "8765"],
+      "port": 8765
+    }
+  ]
+}

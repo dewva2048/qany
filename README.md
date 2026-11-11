@@ -14,19 +14,25 @@ CLI・Raycast 拡張・MCP サーバーから使えるようにすることを�
 
 ## 使い方(開発中)
 
-現在は、登録したディレクトリの全文検索まで動く。設計は [docs/design.md](docs/design.md) を参照。
+現在は、登録したディレクトリの全文検索・意味検索・ハイブリッド検索、PC 全体のファイル名検索、動作確認用の GUI まで動く。設計は [docs/design.md](docs/design.md) を参照。
 
 ```bash
 uv sync
 uv run qany source add ~/Documents/notes   # 中身を索引するディレクトリを登録
-uv run qany index                          # 索引を作成・更新(変更があったファイルだけ処理)
-uv run qany search 契約 更新               # 検索(--json、--ext pdf,md、-n 件数)
+uv run qany index                          # 索引を作成・更新(変更があったファイルだけ処理。埋め込みも計算する)
+uv run qany search 契約 更新               # 語の一致で検索(--json、--ext pdf,md、-n 件数)
+uv run qany search 猫の目線で書かれた小説 --kind hybrid   # 意味の近さも使って検索(--kind semantic で意味のみ)
 uv run qany get path/to/file.pdf --page 3  # 抽出済みテキストを表示
+uv run qany search 報告書 --kind name      # ファイル名で PC 全体を検索(Spotlight を使う)
 uv run qany status                         # 索引の状態
+uv run qany gui                            # ブラウザで検索画面を開く(CLI を裏で呼んで結果を表示)
 uv run pytest                              # テスト
 ```
 
 索引は `~/.local/share/query_any/index.sqlite` に作られる。
+
+意味検索は、埋め込みモデル(既定は `cl-nagoya/ruri-v3-30m`)をこの Mac の上で動かす。モデルは初回に Hugging Face から取得する。
+ファイルの中身を外部に送ることはない。
 
 ## テスト用データセット
 
@@ -36,7 +42,8 @@ uv run pytest                              # テスト
 ```bash
 uv run python scripts/fetch_dataset.py   # datasets/manifest.toml の文書を datasets/corpus/ に取得(約 19MB)
 uv run python scripts/eval_queries.py    # datasets/queries.toml の正解付きクエリを実行し、種類別の的中率を表示
+uv run python scripts/eval_queries.py --kind hybrid   # ハイブリッド検索で評価(--kind semantic も可)
 ```
 
 評価用の索引は `datasets/index.sqlite` に作られ、普段使う索引とは別になる。
-同じ索引を CLI で試すには、`QANY_DB=datasets/index.sqlite uv run qany search メロス` のように指定する。
+同じ索引を CLI や GUI で試すには、`QANY_DB=datasets/index.sqlite uv run qany gui` のように指定する。

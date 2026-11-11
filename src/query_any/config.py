@@ -28,6 +28,11 @@ class Config:
     respect_gitignore: bool = True
     max_file_bytes: int = 50 * 1024 * 1024
     chunk_max_chars: int = 1200
+    # "auto" and "local" run a model on this machine; "none" turns semantic search off.
+    embedding_provider: str = "auto"
+    embedding_model: str = "cl-nagoya/ruri-v3-30m"
+    embedding_max_tokens: int = 1024
+    embedding_batch: int = 16
 
 
 def default_config_path() -> Path:
@@ -49,6 +54,7 @@ def load_config(path: Path | None = None) -> Config:
 
     index = data.get("index", {})
     chunk = data.get("chunk", {})
+    embedding = data.get("embedding", {})
     db_path = Path(os.environ.get("QANY_DB") or data.get("db_path") or default_db_path())
     config = Config(db_path=db_path.expanduser())
     if "excludes" in index:
@@ -58,4 +64,8 @@ def load_config(path: Path | None = None) -> Config:
     config.respect_gitignore = bool(index.get("respect_gitignore", config.respect_gitignore))
     config.max_file_bytes = int(index.get("max_file_bytes", config.max_file_bytes))
     config.chunk_max_chars = int(chunk.get("max_chars", config.chunk_max_chars))
+    config.embedding_provider = str(embedding.get("provider", config.embedding_provider))
+    config.embedding_model = str(embedding.get("model", config.embedding_model))
+    config.embedding_max_tokens = int(embedding.get("max_tokens", config.embedding_max_tokens))
+    config.embedding_batch = int(embedding.get("batch", config.embedding_batch))
     return config

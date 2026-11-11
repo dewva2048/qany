@@ -7,7 +7,12 @@ requires-python = ">=3.12"
 dependencies = [
     "kreuzberg>=4.10",
     "pathspec>=0.12",
+    "sqlite-vec>=0.1.6",
 ]
+
+[project.optional-dependencies]
+# Local embedding models for semantic search (pulls in PyTorch).
+local = ["sentence-transformers>=5.0", "sentencepiece>=0.2"]
 
 [project.scripts]
 qany = "query_any.cli:main"
@@ -21,6 +26,11 @@ packages = ["src/query_any"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
+# Same packages as the "local" extra, so that plain `uv run` in this repository keeps them installed.
+local = ["sentence-transformers>=5.0", "sentencepiece>=0.2"]
+
+[tool.uv]
+default-groups = ["dev", "local"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

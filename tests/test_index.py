@@ -83,3 +83,28 @@ def test_html_is_decoded_with_its_declared_charset(docs, store, reindex):
     rows = store.db.execute("SELECT text FROM chunks").fetchall()
     assert len(rows) == 2
     assert all("東京の検索" in r["text"] for r in rows)
+
+
+def test_new_extractor_version_reextracts_unchanged_files(docs, store, reindex):
+    (docs / "a.md").write_text("content", encoding="utf-8")
+    reindex()
+    store.db.execute("UPDATE files SET extractor = 'markdown@0'")
+    store.commit()
+
+    report = reindex()
+
+    assert (report.updated, report.unchanged) == (1, 0)
+    assert store.get_file(str(docs / "a.md"))["extractor"] == "markdown@1"
+
+
+def test_full_reindex_does_not_grow_the_database(docs, store, reindex, config):
+    for i in range(40):
+        (docs / f"{i}.md").write_text(f"文書{i} " + "検索エンジンの設計について述べる。" * 200, encoding="utf-8")
+    reindex()
+    store.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    baseline = config.db_path.stat().st_size
+
+    reindex(full=True)
+    reindex(full=True)
+
+    assert config.db_path.stat().st_size <= baseline * 1.3

@@ -116,18 +116,69 @@ def cmd_index(args, store: Store, config) -> int:
                 f"{report.failed} failed, {report.empty} empty, "
                 f"{report.too_large} too large ({report.elapsed_ms} ms)"
             )
+    embedding = None
+    if not args.no_embed and config.embedding_provider != "none":
+        embedding = _embed(store, config, show_progress, quiet=args.json)
     if args.json:
-        _print_json({"reports": reports})
+        _print_json({"reports": reports, "embedding": embedding})
     return 0
 
 
-def cmd_search(args, store: Store, config) -> int:
-    from .search import search_text
+def _embed(store: Store, config, show_progress: bool, quiet: bool) -> dict | None:
+    from .index import embed_pending
+    from .providers.embedding import EmbeddingUnavailable, get_embedder
 
+    stored = store.vector_model()
+    pending = store.vector_counts()[1]
+    if pending == 0 and stored is not None and stored[0] == config.embedding_model:
+        return None
+    try:
+        embedder = get_embedder(config)
+    except EmbeddingUnavailable as e:
+        if not quiet:
+            print(f"embedding skipped: {e}", file=sys.stderr)
+        return {"skipped": str(e)}
+
+    def progress(done: int, total: int) -> None:
+        sys.stderr.write(f"\r\033[K  embedding {done}/{total} chunks")
+        sys.stderr.flush()
+
+    report = embed_pending(store, embedder, progress=progress if show_progress else None)
+    if show_progress:
+        sys.stderr.write("\r\033[K")
+    if not quiet:
+        note = " (model changed: all vectors rebuilt)" if report.reset else ""
+        print(f"embedded {report.embedded} chunks with {report.model} ({report.elapsed_ms} ms){note}")
+    return report.to_dict()
+
+
+def cmd_search(args, store: Store, config) -> int:
     exts = [e for e in (args.ext or "").split(",") if e] or None
-    data = search_text(
-        store, " ".join(args.query), limit=args.limit, source=args.source, exts=exts
-    )
+    query = " ".join(args.query)
+    if args.kind == "name":
+        from .names import NameSearchError, search_names
+
+        try:
+            data = search_names(
+                query, limit=args.limit, exts=exts, only_in=args.only_in, include_noise=args.all
+            )
+        except NameSearchError as e:
+            return _fail(str(e))
+    elif args.kind == "text":
+        from .search import search_text
+
+        data = search_text(store, query, limit=args.limit, source=args.source, exts=exts)
+    else:
+        from .providers.embedding import EmbeddingUnavailable, get_embedder
+        from .search import NoVectors, search_hybrid, search_semantic
+
+        run = search_semantic if args.kind == "semantic" else search_hybrid
+        try:
+            data = run(
+                store, get_embedder(config), query, limit=args.limit, source=args.source, exts=exts
+            )
+        except (EmbeddingUnavailable, NoVectors) as e:
+            return _fail(str(e))
     if args.json:
         _print_json(data)
         return 0
@@ -136,6 +187,11 @@ def cmd_search(args, store: Store, config) -> int:
         return 0
     for rank, r in enumerate(data["results"], start=1):
         match = r["match"]
+        if data["kind"] == "name":
+            kind = "folder" if r["is_dir"] else _human_size(r["size"])
+            print(f"{rank:2}. {_highlight(match['snippet'])}  {kind}  {r['modified'][:10]}")
+            print(f"    {_short_path(r['path'])}")
+            continue
         where = f"p.{match['page']}" if match["page"] is not None else f"L{match['line']}"
         print(f"{rank:2}. {r['name']}  [{where}]  score {r['score']:.2f}  {_human_size(r['size'])}")
         print(f"    {_short_path(r['path'])}")
@@ -180,6 +236,7 @@ def cmd_status(args, store: Store, config) -> int:
             for s in store.list_sources()
         ],
         **stats,
+        "embedding": _embedding_status(store, config),
         "failed": [{"path": f["path"], "error": f["error"]} for f in store.failed_files()],
     }
     if args.json:
@@ -192,11 +249,34 @@ def cmd_status(args, store: Store, config) -> int:
     statuses = ", ".join(f"{n} {status}" for status, n in stats["files_by_status"].items()) or "0"
     print(f"files: {statuses}")
     print(f"chunks: {stats['chunks']}")
+    embedding = data["embedding"]
+    if embedding["model"]:
+        print(f"embeddings: {embedding['embedded']} chunks, {embedding['pending']} pending ({embedding['model']})")
+    else:
+        print("embeddings: none (run `qany index`)")
     if stats["files_by_ext"]:
         print("by extension: " + ", ".join(f"{e} {n}" for e, n in stats["files_by_ext"].items()))
     for f in data["failed"]:
         print(f"  failed: {_short_path(f['path'])}: {f['error']}")
     return 0
+
+
+def cmd_gui(args, store: Store, config) -> int:
+    from .gui.server import serve
+
+    store.close()
+    return serve(port=args.port, open_browser=not args.no_open)
+
+
+def _embedding_status(store: Store, config) -> dict:
+    stored = store.vector_model()
+    embedded, pending = store.vector_counts()
+    return {
+        "model": stored[0] if stored else None,
+        "configured_model": config.embedding_model,
+        "embedded": embedded,
+        "pending": pending,
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -222,14 +302,23 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("index", parents=[common], help="update the index")
     p.add_argument("--full", action="store_true", help="re-extract every file")
     p.add_argument("--source", help="only this source")
+    p.add_argument("--no-embed", action="store_true", help="skip computing embeddings for semantic search")
     p.set_defaults(func=cmd_index)
 
-    p = sub.add_parser("search", parents=[common], help="search file contents")
+    p = sub.add_parser("search", parents=[common], help="search file contents or file names")
     p.add_argument("query", nargs="+")
-    p.add_argument("--kind", choices=["text"], default="text", help="search kind")
+    p.add_argument(
+        "--kind",
+        choices=["text", "semantic", "hybrid", "name"],
+        default="text",
+        help="text: exact words in indexed sources (default); semantic: by meaning; "
+        "hybrid: text and semantic fused; name: file names on the whole machine",
+    )
     p.add_argument("-n", "--limit", type=int, default=10, help="max results (default 10)")
-    p.add_argument("--source", help="only this source")
+    p.add_argument("--source", help="only this source (text search)")
     p.add_argument("--ext", help="comma-separated extensions, e.g. pdf,md")
+    p.add_argument("--only-in", metavar="DIR", help="only under this directory (name search)")
+    p.add_argument("--all", action="store_true", help="include Library, hidden and dependency folders (name search)")
     p.set_defaults(func=cmd_search)
 
     p = sub.add_parser("get", parents=[common], help="print the extracted text of a file")
@@ -241,6 +330,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("status", parents=[common], help="show index status")
     p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("gui", help="open a local web page for trying searches")
+    p.add_argument("--port", type=int, default=8765, help="port to listen on (default 8765; 0 picks a free one)")
+    p.add_argument("--no-open", action="store_true", help="do not open the browser")
+    p.set_defaults(func=cmd_gui)
     return parser
 
 

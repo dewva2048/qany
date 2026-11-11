@@ -40,5 +40,5 @@ def _extract_markdown(path: Path) -> Extraction:
     return Extraction([Segment(decode(path.read_bytes()))], markdown=True)
 
 
-register("text", TEXT_EXTENSIONS, _extract_text)
-register("markdown", MARKDOWN_EXTENSIONS, _extract_markdown)
+register("text", 1, TEXT_EXTENSIONS, _extract_text)
+register("markdown", 1, MARKDOWN_EXTENSIONS, _extract_markdown)

@@ -66,4 +66,5 @@ def _extract_document(path: Path) -> Extraction:
     return Extraction([Segment(result.content)], markdown=True)
 
 
-register("kreuzberg", DOCUMENT_EXTENSIONS, _extract_document)
+# Version 2: HTML is decoded with its declared charset.
+register("kreuzberg", 2, DOCUMENT_EXTENSIONS, _extract_document)
