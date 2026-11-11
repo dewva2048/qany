@@ -1,0 +1,258 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+from . import __version__
+from .config import load_config
+from .store import Store
+
+
+def _print_json(data) -> None:
+    json.dump(data, sys.stdout, ensure_ascii=False, indent=2)
+    sys.stdout.write("\n")
+
+
+def _fail(message: str) -> int:
+    print(f"qany: {message}", file=sys.stderr)
+    return 1
+
+
+def _short_path(path: str) -> str:
+    home = str(Path.home())
+    return "~" + path[len(home) :] if path.startswith(home + "/") else path
+
+
+def _human_size(size: int) -> str:
+    value = float(size)
+    for unit in ("B", "KB", "MB", "GB"):
+        if value < 1024 or unit == "GB":
+            return f"{value:.0f}{unit}" if unit == "B" else f"{value:.1f}{unit}"
+        value /= 1024
+    return f"{size}B"
+
+
+def _highlight(snippet: str) -> str:
+    if sys.stdout.isatty():
+        return snippet.replace("<<", "\033[1;33m").replace(">>", "\033[0m")
+    return snippet
+
+
+def cmd_source_add(args, store: Store, config) -> int:
+    path = Path(args.dir).expanduser().resolve()
+    if not path.is_dir():
+        return _fail(f"not a directory: {path}")
+    name = args.name or path.name
+    try:
+        store.add_source(name, str(path))
+    except sqlite3.IntegrityError:
+        return _fail(f"source name or path already registered: {name} ({path}); use --name to rename")
+    if args.json:
+        _print_json({"name": name, "path": str(path)})
+    else:
+        print(f"added source '{name}': {path}\nrun `qany index` to index it")
+    return 0
+
+
+def cmd_source_list(args, store: Store, config) -> int:
+    sources = [
+        {"name": s["name"], "path": s["path"], "files": s["file_count"]}
+        for s in store.list_sources()
+    ]
+    if args.json:
+        _print_json({"sources": sources})
+    elif not sources:
+        print("no sources registered; add one with `qany source add <dir>`")
+    else:
+        for s in sources:
+            print(f"{s['name']}\t{s['files']} files\t{_short_path(s['path'])}")
+    return 0
+
+
+def cmd_source_remove(args, store: Store, config) -> int:
+    target = args.name
+    as_path = str(Path(target).expanduser().resolve())
+    if not (store.remove_source(target) or store.remove_source(as_path)):
+        return _fail(f"no such source: {target}")
+    if args.json:
+        _print_json({"removed": target})
+    else:
+        print(f"removed source '{target}' and its index entries")
+    return 0
+
+
+def cmd_index(args, store: Store, config) -> int:
+    from .index import index_source
+
+    sources = store.list_sources()
+    if args.source:
+        sources = [s for s in sources if s["name"] == args.source]
+        if not sources:
+            return _fail(f"no such source: {args.source}")
+    if not sources:
+        return _fail("no sources registered; add one with `qany source add <dir>`")
+
+    show_progress = not args.json and sys.stderr.isatty()
+
+    def progress(path: Path) -> None:
+        sys.stderr.write(f"\r\033[K  {_short_path(str(path))[-100:]}")
+        sys.stderr.flush()
+
+    reports = []
+    for source in sources:
+        report = index_source(
+            store, source, config, full=args.full, progress=progress if show_progress else None
+        )
+        if show_progress:
+            sys.stderr.write("\r\033[K")
+        reports.append(report.to_dict())
+        if not args.json:
+            print(
+                f"{report.source}: +{report.added} added, ~{report.updated} updated, "
+                f"-{report.removed} removed, {report.unchanged} unchanged, "
+                f"{report.failed} failed, {report.empty} empty, "
+                f"{report.too_large} too large ({report.elapsed_ms} ms)"
+            )
+    if args.json:
+        _print_json({"reports": reports})
+    return 0
+
+
+def cmd_search(args, store: Store, config) -> int:
+    from .search import search_text
+
+    exts = [e for e in (args.ext or "").split(",") if e] or None
+    data = search_text(
+        store, " ".join(args.query), limit=args.limit, source=args.source, exts=exts
+    )
+    if args.json:
+        _print_json(data)
+        return 0
+    if not data["results"]:
+        print(f"no results ({data['elapsed_ms']} ms)")
+        return 0
+    for rank, r in enumerate(data["results"], start=1):
+        match = r["match"]
+        where = f"p.{match['page']}" if match["page"] is not None else f"L{match['line']}"
+        print(f"{rank:2}. {r['name']}  [{where}]  score {r['score']:.2f}  {_human_size(r['size'])}")
+        print(f"    {_short_path(r['path'])}")
+        print(f"    {_highlight(match['snippet'])}")
+    print(f"\n{len(data['results'])} results ({data['elapsed_ms']} ms)")
+    return 0
+
+
+def _parse_lines(value: str) -> tuple[int, int]:
+    start, _, end = value.partition("-")
+    try:
+        return int(start), int(end or start)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected A-B, e.g. 10-40") from None
+
+
+def cmd_get(args, store: Store, config) -> int:
+    from .search import get_text
+
+    path = str(Path(args.path).expanduser().resolve())
+    data = get_text(store, path, page=args.page, lines=args.lines)
+    if data is None:
+        data = get_text(store, str(Path(args.path).expanduser().absolute()), page=args.page, lines=args.lines)
+    if data is None:
+        return _fail(f"not indexed: {path}")
+    if args.json:
+        _print_json(data)
+    elif data["status"] == "failed":
+        return _fail(f"extraction failed for {path}: {data['error']}")
+    else:
+        print(data["text"])
+    return 0
+
+
+def cmd_status(args, store: Store, config) -> int:
+    stats = store.stats()
+    data = {
+        "db_path": str(config.db_path),
+        "db_bytes": config.db_path.stat().st_size if config.db_path.exists() else 0,
+        "sources": [
+            {"name": s["name"], "path": s["path"], "files": s["file_count"]}
+            for s in store.list_sources()
+        ],
+        **stats,
+        "failed": [{"path": f["path"], "error": f["error"]} for f in store.failed_files()],
+    }
+    if args.json:
+        _print_json(data)
+        return 0
+    print(f"index: {_short_path(data['db_path'])} ({_human_size(data['db_bytes'])})")
+    print(f"sources: {len(data['sources'])}")
+    for s in data["sources"]:
+        print(f"  {s['name']}\t{s['files']} files\t{_short_path(s['path'])}")
+    statuses = ", ".join(f"{n} {status}" for status, n in stats["files_by_status"].items()) or "0"
+    print(f"files: {statuses}")
+    print(f"chunks: {stats['chunks']}")
+    if stats["files_by_ext"]:
+        print("by extension: " + ", ".join(f"{e} {n}" for e, n in stats["files_by_ext"].items()))
+    for f in data["failed"]:
+        print(f"  failed: {_short_path(f['path'])}: {f['error']}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", help="output JSON")
+
+    parser = argparse.ArgumentParser(prog="qany", description="Search local files of any format.")
+    parser.add_argument("--version", action="version", version=f"qany {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    source = sub.add_parser("source", help="manage indexed directories")
+    source_sub = source.add_subparsers(dest="source_command", required=True)
+    p = source_sub.add_parser("add", parents=[common], help="register a directory")
+    p.add_argument("dir")
+    p.add_argument("--name", help="source name (default: directory name)")
+    p.set_defaults(func=cmd_source_add)
+    p = source_sub.add_parser("list", parents=[common], help="list registered directories")
+    p.set_defaults(func=cmd_source_list)
+    p = source_sub.add_parser("remove", parents=[common], help="unregister a directory")
+    p.add_argument("name", help="source name or path")
+    p.set_defaults(func=cmd_source_remove)
+
+    p = sub.add_parser("index", parents=[common], help="update the index")
+    p.add_argument("--full", action="store_true", help="re-extract every file")
+    p.add_argument("--source", help="only this source")
+    p.set_defaults(func=cmd_index)
+
+    p = sub.add_parser("search", parents=[common], help="search file contents")
+    p.add_argument("query", nargs="+")
+    p.add_argument("--kind", choices=["text"], default="text", help="search kind")
+    p.add_argument("-n", "--limit", type=int, default=10, help="max results (default 10)")
+    p.add_argument("--source", help="only this source")
+    p.add_argument("--ext", help="comma-separated extensions, e.g. pdf,md")
+    p.set_defaults(func=cmd_search)
+
+    p = sub.add_parser("get", parents=[common], help="print the extracted text of a file")
+    p.add_argument("path")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--page", type=int)
+    group.add_argument("--lines", type=_parse_lines, metavar="A-B")
+    p.set_defaults(func=cmd_get)
+
+    p = sub.add_parser("status", parents=[common], help="show index status")
+    p.set_defaults(func=cmd_status)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    config = load_config()
+    store = Store(config.db_path)
+    try:
+        return args.func(args, store, config)
+    finally:
+        store.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

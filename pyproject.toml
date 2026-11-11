@@ -1,0 +1,26 @@
+[project]
+name = "query-any"
+version = "0.1.0"
+description = "Local search engine for files of any format"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "kreuzberg>=4.10",
+    "pathspec>=0.12",
+]
+
+[project.scripts]
+qany = "query_any.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/query_any"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
