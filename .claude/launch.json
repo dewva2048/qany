@@ -6,6 +6,12 @@
       "runtimeExecutable": "env",
       "runtimeArgs": ["QANY_DB=datasets/index.sqlite", "uv", "run", "qany", "gui", "--no-open", "--port", "8765"],
       "port": 8765
+    },
+    {
+      "name": "qany-gui",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "qany", "gui", "--no-open", "--port", "8766"],
+      "port": 8766
     }
   ]
 }

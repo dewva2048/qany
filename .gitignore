@@ -28,3 +28,6 @@ dist/
 
 # テスト用コーパス(scripts/fetch_dataset.py で取得する。再配布しない)
 datasets/corpus/
+
+# 自分の文書を置いて試すフォルダ(コミットしない)
+documents/

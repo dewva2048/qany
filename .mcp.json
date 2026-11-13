@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "qany": {
+      "command": "uv",
+      "args": ["run", "qany", "mcp"]
+    }
+  }
+}
