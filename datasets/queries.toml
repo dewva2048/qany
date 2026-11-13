@@ -7,6 +7,8 @@
 #   format        the answer is in a non-plain-text format (xlsx, pptx, epub, Shift_JIS HTML)
 #   ruby          the phrase is interrupted by Aozora ruby markup such as 下人《げにん》
 #   semantic      the document uses different words than the query
+#   confusable    a description in other words, where the corpus holds look-alike documents
+#                 (other stories by the same author, sibling specifications, ...)
 #   cross-lingual the query and the document are in different languages
 
 # --- keyword ---------------------------------------------------------------
@@ -49,7 +51,7 @@ expect = ["DS-203"]
 [[queries]]
 category = "keyword"
 query = "ABAC"
-expect = ["ABACの実装例"]
+expect = ["ABACの実装例", "DS-212"]
 
 [[queries]]
 category = "keyword"
@@ -64,7 +66,7 @@ expect = ["rust-book-ownership"]
 [[queries]]
 category = "keyword"
 query = "proof-of-work"
-expect = ["bitcoin.pdf"]
+expect = ["bitcoin.pdf", "bitcoin-ja"]
 
 [[queries]]
 category = "keyword"
@@ -79,7 +81,7 @@ expect = ["kep-753"]
 [[queries]]
 category = "keyword"
 query = "QPACK"
-expect = ["rfc9114"]
+expect = ["rfc9114", "rfc9204"]
 
 [[queries]]
 category = "keyword"
@@ -95,6 +97,66 @@ expect = ["alice-in-wonderland"]
 category = "keyword"
 query = "type hints"
 expect = ["pep-0484"]
+
+[[queries]]
+category = "keyword"
+query = "禅智内供"
+expect = ["鼻"]
+
+[[queries]]
+category = "keyword"
+query = "クラムボン"
+expect = ["やまなし"]
+
+[[queries]]
+category = "keyword"
+query = "与次郎"
+expect = ["三四郎"]
+
+[[queries]]
+category = "keyword"
+query = "エリス"
+expect = ["舞姫"]
+
+[[queries]]
+category = "keyword"
+query = "天は人の上に人を造らず"
+expect = ["学問のすすめ"]
+
+[[queries]]
+category = "keyword"
+query = "Gregor Samsa"
+expect = ["pg5200"]
+
+[[queries]]
+category = "keyword"
+query = "Utterson"
+expect = ["pg43"]
+
+[[queries]]
+category = "keyword"
+query = "Sec-WebSocket-Accept"
+expect = ["rfc6455"]
+
+[[queries]]
+category = "keyword"
+query = "authorization code grant"
+expect = ["rfc6749"]
+
+[[queries]]
+category = "keyword"
+query = "heuristic freshness"
+expect = ["rfc9111"]
+
+[[queries]]
+category = "keyword"
+query = "Beautiful is better than ugly"
+expect = ["pep-0020"]
+
+[[queries]]
+category = "keyword"
+query = "connection preface"
+expect = ["rfc9113"]
 
 # --- short -----------------------------------------------------------------
 
@@ -117,6 +179,26 @@ expect = ["kubernetes-pods"]
 category = "short"
 query = "契約 納品"
 expect = ["契約書アドオン", "委託契約書"]
+
+[[queries]]
+category = "short"
+query = "喜助"
+expect = ["45245_ruby_21882"]
+
+[[queries]]
+category = "short"
+query = "丸善"
+expect = ["424_ruby_19825"]
+
+[[queries]]
+category = "short"
+query = "子路"
+expect = ["弟子"]
+
+[[queries]]
+category = "short"
+query = "安寿"
+expect = ["山椒大夫"]
 
 # --- format ----------------------------------------------------------------
 
@@ -209,6 +291,393 @@ category = "semantic"
 query = "a scientist builds a living creature and regrets it"
 expect = ["frankenstein"]
 
+# --- confusable ------------------------------------------------------------
+
+[[queries]]
+category = "confusable"
+query = "地獄に落ちた罪人が一本の細い糸をのぼって極楽を目指す"
+expect = ["蜘蛛の糸"]
+
+[[queries]]
+category = "confusable"
+query = "自分の長い鼻を気に病んで、短くしようとする僧侶"
+expect = ["鼻"]
+
+[[queries]]
+category = "confusable"
+query = "仙人の弟子になるため、何があっても声を出さない試練を受ける若者"
+expect = ["杜子春"]
+
+[[queries]]
+category = "confusable"
+query = "ある殺人事件について、関係者の証言が互いに食い違う"
+expect = ["179_15255"]
+
+[[queries]]
+category = "confusable"
+query = "工事の土運びを手伝って遠くまで行き、日暮れの道を一人で泣きながら帰る少年"
+expect = ["トロッコ"]
+
+[[queries]]
+category = "confusable"
+query = "精神病院の患者が、不思議な生き物の国で暮らした体験を語る"
+expect = ["河童"]
+
+[[queries]]
+category = "confusable"
+query = "好物を飽きるほど食べてみたいと願っていた、うだつの上がらない下級役人"
+expect = ["芋粥"]
+
+[[queries]]
+category = "confusable"
+query = "演奏の下手な楽団員のところへ、毎晩いろいろな動物が訪ねてくる"
+expect = ["セロ弾きのゴーシュ"]
+
+[[queries]]
+category = "confusable"
+query = "みにくいと皆に嫌われた鳥が、空高く飛び続けて星になる"
+expect = ["473_ruby_467"]
+
+[[queries]]
+category = "confusable"
+query = "風の強い日に山の小さな学校へやってきた不思議な転校生"
+expect = ["風の又三郎"]
+
+[[queries]]
+category = "confusable"
+query = "川の底で二匹の蟹の兄弟が話をしている"
+expect = ["やまなし"]
+
+[[queries]]
+category = "confusable"
+query = "気のいい白い象をだまして働かせる地主"
+expect = ["オツベルと象"]
+
+[[queries]]
+category = "confusable"
+query = "裁判を手伝ってほしいというおかしな葉書が少年に届く"
+expect = ["どんぐりと山猫"]
+
+[[queries]]
+category = "confusable"
+query = "峠の茶屋に滞在した作家が、毎日富士山を眺めて暮らす"
+expect = ["富嶽百景"]
+
+[[queries]]
+category = "confusable"
+query = "師を愛しながら憎み、役人に売り渡そうと訴え出る弟子の独白"
+expect = ["駈込み訴え"]
+
+[[queries]]
+category = "confusable"
+query = "朝目を覚ましてから夜眠るまでの、ある少女の一日の心の動き"
+expect = ["女生徒"]
+
+[[queries]]
+category = "confusable"
+query = "戦後に没落した貴族の母と娘が、東京を離れて山荘で暮らす"
+expect = ["斜陽"]
+
+[[queries]]
+category = "confusable"
+query = "夢の中の出来事を語る、十の短い話"
+expect = ["799_14972"]
+
+[[queries]]
+category = "confusable"
+query = "画家が山あいの温泉宿に逗留し、俗世を離れた境地を求める"
+expect = ["草枕"]
+
+[[queries]]
+category = "confusable"
+query = "九州から上京して大学に入った青年が、都会と女性に戸惑う"
+expect = ["三四郎"]
+
+[[queries]]
+category = "confusable"
+query = "弓の道を極めようと修行を重ね、ついには弓そのものを忘れてしまう男"
+expect = ["名人伝"]
+
+[[queries]]
+category = "confusable"
+query = "孔子と、その一番の弟子との師弟関係を描く"
+expect = ["弟子"]
+
+[[queries]]
+category = "confusable"
+query = "留学先のベルリンで踊り子と恋に落ちた日本の官吏"
+expect = ["舞姫"]
+
+[[queries]]
+category = "confusable"
+query = "病気の弟を死なせた罪で島流しになる男と、舟で護送する役人"
+expect = ["45245_ruby_21882"]
+
+[[queries]]
+category = "confusable"
+query = "人買いにだまされて、母と引き離された姉と弟"
+expect = ["山椒大夫"]
+
+[[queries]]
+category = "confusable"
+query = "得体の知れない不安を抱えた青年が、果物を一つ本屋の棚に置いて立ち去る"
+expect = ["424_ruby_19825"]
+
+[[queries]]
+category = "confusable"
+query = "花があまりに美しいのは、根元に屍体が埋まっているからだと語る"
+expect = ["桜の樹の下には"]
+
+[[queries]]
+category = "confusable"
+query = "山賊がさらってきた美しい女の言いなりになり、花の下で狂気に落ちる"
+expect = ["桜の森の満開の下"]
+
+[[queries]]
+category = "confusable"
+query = "いたずらを悔いた狐が、こっそり栗や松茸を届け続ける"
+expect = ["ごん狐"]
+
+[[queries]]
+category = "confusable"
+query = "雪の夜、子狐が人間の町の店へ一人で買い物に行く"
+expect = ["手袋を買いに"]
+
+[[queries]]
+category = "confusable"
+query = "時代の変化で商売が成り立たなくなり、売り物の灯りを自分の手で割る男"
+expect = ["おじいさんのランプ"]
+
+[[queries]]
+category = "confusable"
+query = "戦争に負けたあと、人間は堕ちるところまで堕ちよと説く評論"
+expect = ["堕落論"]
+
+[[queries]]
+category = "confusable"
+query = "頭の良すぎる人はかえって研究に向かないことがある、という随筆"
+expect = ["科学者とあたま"]
+
+[[queries]]
+category = "confusable"
+query = "飲み物から立つ湯気を観察して、身近な物理や気象を説く"
+expect = ["茶わんの湯"]
+
+[[queries]]
+category = "confusable"
+query = "結晶を実験室で人工的に作り、その形と気象条件の関係を調べる研究"
+expect = ["雪"]
+
+[[queries]]
+category = "confusable"
+query = "印刷所で働きながら病気の母を支える少年が、夜空を走る列車で旅をする"
+expect = ["銀河鉄道の夜"]
+
+[[queries]]
+category = "confusable"
+query = "四国の中学校に赴任した、まっすぐで短気な新米教師"
+expect = ["坊っちゃん"]
+
+[[queries]]
+category = "confusable"
+query = "人を笑わせる道化を演じて本心を隠し続けた男の手記"
+expect = ["人間失格"]
+
+[[queries]]
+category = "confusable"
+query = "門の上の楼で、老婆が死人の髪の毛を抜いている"
+expect = ["羅生門"]
+
+[[queries]]
+category = "confusable"
+query = "山奥の料理店で、客のほうが体にクリームや塩を塗るよう注文される"
+expect = ["注文の多い料理店"]
+
+[[queries]]
+category = "confusable"
+query = "尊敬する年上の知人から、過去を告白する長い遺書が届く"
+expect = ["こころ"]
+
+[[queries]]
+category = "confusable"
+query = "a man wakes up one morning transformed into a giant insect"
+expect = ["pg5200"]
+
+[[queries]]
+category = "confusable"
+query = "a respectable doctor's potion turns him into a violent other self"
+expect = ["pg43"]
+
+[[queries]]
+category = "confusable"
+query = "a woman confined to a room becomes obsessed with the pattern on the walls"
+expect = ["pg1952"]
+
+[[queries]]
+category = "confusable"
+query = "a detective investigates the legend of a demon dog on the moors"
+expect = ["hound-of-the-baskervilles"]
+
+[[queries]]
+category = "confusable"
+query = "the first meeting of Holmes and Watson, who agree to share lodgings"
+expect = ["a-study-in-scarlet"]
+
+[[queries]]
+category = "confusable"
+query = "a boy tricks his friends into whitewashing a fence for him"
+expect = ["tom-sawyer"]
+
+[[queries]]
+category = "confusable"
+query = "a satirical essay proposing that the poor sell their children as food"
+expect = ["a-modest-proposal"]
+
+[[queries]]
+category = "confusable"
+query = "a girl steps through a mirror into a land laid out like a chessboard"
+expect = ["through-the-looking-glass"]
+
+[[queries]]
+category = "confusable"
+query = "パスワードやトークンなどの機密データを保存するためのオブジェクト"
+expect = ["kubernetes-secret"]
+
+[[queries]]
+category = "confusable"
+query = "機密ではない設定値をキーと値の組で保存する"
+expect = ["kubernetes-configmap"]
+
+[[queries]]
+category = "confusable"
+query = "すべてのノードで Pod を一つずつ動かす"
+expect = ["kubernetes-daemonset"]
+
+[[queries]]
+category = "confusable"
+query = "起動の順序と固定の識別子が必要な、状態を持つアプリケーションを管理する"
+expect = ["kubernetes-statefulset"]
+
+[[queries]]
+category = "confusable"
+query = "クラスターの外から来る HTTP のリクエストを、中のサービスへ振り分けるルール"
+expect = ["kubernetes-ingress"]
+
+[[queries]]
+category = "confusable"
+query = "一度だけ実行して完了したら終わるバッチ処理"
+expect = ["kubernetes-job"]
+
+[[queries]]
+category = "confusable"
+query = "決まったスケジュールで処理を繰り返し実行する"
+expect = ["kubernetes-cronjob"]
+
+[[queries]]
+category = "confusable"
+query = "Pod どうしの通信を許可したり遮断したりするルール"
+expect = ["kubernetes-network-policies"]
+
+[[queries]]
+category = "confusable"
+query = "特定の Pod 以外を寄せ付けないよう、ノードに印を付ける"
+expect = ["kubernetes-taint-and-toleration"]
+
+[[queries]]
+category = "confusable"
+query = "一つのクラスターを論理的に区切って、名前の衝突を防ぐ"
+expect = ["kubernetes-namespaces"]
+
+[[queries]]
+category = "confusable"
+query = "Pod が消えてもデータを残すための、ストレージの要求と割り当て"
+expect = ["kubernetes-persistent-volumes"]
+
+[[queries]]
+category = "confusable"
+query = "指定した数の Pod の複製が常に動いている状態を保つ"
+expect = ["kubernetes-replicaset"]
+
+[[queries]]
+category = "confusable"
+query = "境界の内側を信用せず、アクセスのたびに検証する考え方を政府のシステムに適用する"
+expect = ["DS-210"]
+
+[[queries]]
+category = "confusable"
+query = "利用者や端末の属性に基づいてアクセスを制御する方式"
+expect = ["DS-212", "ABACの実装例"]
+
+[[queries]]
+category = "confusable"
+query = "脆弱性の検査サービスを、どう選んで調達するか"
+expect = ["20240206_resources_standard_guidelines_guidelines_01"]
+
+[[queries]]
+category = "confusable"
+query = "最低限の対策基準と、事業への被害の大きさを組み合わせてリスクを分析する"
+expect = ["20230411_resources_standard_guidelines_guideline_01"]
+
+[[queries]]
+category = "confusable"
+query = "識別・防御・検知・対応・復旧という枠組みを政府のシステムに取り入れる"
+expect = ["20230411_resources_standard_guidelines_guideline_05"]
+
+[[queries]]
+category = "confusable"
+query = "攻撃の兆候を見つけるために、どのログを集めてどう分析するか"
+expect = ["DS-222"]
+
+[[queries]]
+category = "confusable"
+query = "機器やシステムの状態を常に診断し続けて、見つけたリスクに対処する仕組み"
+expect = ["20240131_resources_standard_guidelines_guidelines_03"]
+
+[[queries]]
+category = "confusable"
+query = "セキュリティの管理策を一覧にまとめて再利用できるようにする"
+expect = ["20230411_resources_standard_guidelines_guideline_07"]
+
+[[queries]]
+category = "confusable"
+query = "クラウドサービスを第一候補として検討するという政府の方針"
+expect = ["DS-310"]
+
+[[queries]]
+category = "confusable"
+query = "短い期間の反復で少しずつ作る開発手法を、政府のシステム開発で使うための入門"
+expect = ["DS-121"]
+
+[[queries]]
+category = "confusable"
+query = "行政機関のウェブサイトの住所にあたる名前の管理と、サイトをやめるときの扱い"
+expect = ["DS-900"]
+
+[[queries]]
+category = "confusable"
+query = "国の安全にかかわる特に慎重な扱いが必要な情報を扱うシステム"
+expect = ["20230719_resources_standard_guidelines_guideline_01"]
+
+[[queries]]
+category = "confusable"
+query = "文章や画像を作る AI を、行政で調達して使うときのルール"
+expect = ["DS-920"]
+
+[[queries]]
+category = "confusable"
+query = "役所からの決定の知らせを、紙ではなくデジタルで届ける"
+expect = ["20230411_resources_standard_guidelines_guideline_09", "処分通知等のデジタル化"]
+
+[[queries]]
+category = "confusable"
+query = "オンラインの手続きで、申請者が本人であることをどの程度確かめるか"
+expect = ["DS-511", "DS-500", "DS-512"]
+
+[[queries]]
+category = "confusable"
+query = "ソフトウェアを自動でビルドして配備する仕組みの、セキュリティ上の注意点"
+expect = ["DS-202"]
+
 # --- cross-lingual ---------------------------------------------------------
 
 [[queries]]
@@ -240,3 +709,188 @@ expect = ["rfc9110"]
 category = "cross-lingual"
 query = "B木インデックスのページ分割"
 expect = ["postgres-nbtree"]
+
+[[queries]]
+category = "cross-lingual"
+query = "朝起きたら大きな虫になっていた男"
+expect = ["pg5200"]
+
+[[queries]]
+category = "cross-lingual"
+query = "薬を飲むと凶暴な別人格に変わる医者"
+expect = ["pg43"]
+
+[[queries]]
+category = "cross-lingual"
+query = "塀のペンキ塗りを、うまく言いくるめて友達にやらせる少年"
+expect = ["tom-sawyer"]
+
+[[queries]]
+category = "cross-lingual"
+query = "鏡を通り抜けて、チェス盤のような世界に入る少女"
+expect = ["through-the-looking-glass"]
+
+[[queries]]
+category = "cross-lingual"
+query = "荒野に現れる魔犬の伝説を調べる探偵"
+expect = ["hound-of-the-baskervilles"]
+
+[[queries]]
+category = "cross-lingual"
+query = "HTTP/2 の接続を始めるときに、クライアントが最初に送る決まった文字列"
+expect = ["rfc9113"]
+
+[[queries]]
+category = "cross-lingual"
+query = "キャッシュした応答がまだ新しいかどうかの判定と、サーバーへの再確認"
+expect = ["rfc9111"]
+
+[[queries]]
+category = "cross-lingual"
+query = "本体を小さな塊に分けて送る転送方式のメッセージ形式"
+expect = ["rfc9112"]
+
+[[queries]]
+category = "cross-lingual"
+query = "UDP の上で動き、複数のストリームと損失からの回復を備えた通信方式"
+expect = ["rfc9000"]
+
+[[queries]]
+category = "cross-lingual"
+query = "暗号化通信の最初の往復を待たずにデータを送るときの、再送攻撃の危険"
+expect = ["rfc8446"]
+
+[[queries]]
+category = "cross-lingual"
+query = "HTTP/2 のヘッダーを圧縮する方式"
+expect = ["rfc7541"]
+
+[[queries]]
+category = "cross-lingual"
+query = "HTTP/3 のヘッダーを圧縮する方式"
+expect = ["rfc9204"]
+
+[[queries]]
+category = "cross-lingual"
+query = "ブラウザとサーバーが一本の接続で双方向にメッセージをやり取りする仕組み"
+expect = ["rfc6455"]
+
+[[queries]]
+category = "cross-lingual"
+query = "発行者や有効期限などの情報を入れた、署名付きのトークン"
+expect = ["rfc7519"]
+
+[[queries]]
+category = "cross-lingual"
+query = "第三者のアプリに、パスワードを渡さずに限定的なアクセス権を与える枠組み"
+expect = ["rfc6749"]
+
+[[queries]]
+category = "cross-lingual"
+query = "波かっこと角かっこでデータを表す、軽量なデータ交換形式の文法"
+expect = ["rfc8259"]
+
+[[queries]]
+category = "cross-lingual"
+query = "ウェブのアドレスを構成する部分(スキーム、パス、クエリなど)の一般的な構文"
+expect = ["rfc3986"]
+
+[[queries]]
+category = "cross-lingual"
+query = "式の途中で変数に値を代入できる演算子"
+expect = ["pep-0572"]
+
+[[queries]]
+category = "cross-lingual"
+query = "値の形に応じて処理を分岐する match 文"
+expect = ["pep-0634"]
+
+[[queries]]
+category = "cross-lingual"
+query = "関数やクラスの説明文の書き方の決まり"
+expect = ["pep-0257"]
+
+[[queries]]
+category = "cross-lingual"
+query = "パッケージのバージョン番号の付け方と、その大小の比べ方"
+expect = ["pep-0440"]
+
+[[queries]]
+category = "cross-lingual"
+query = "データを入れるだけのクラスの定型コードを自動で生成する"
+expect = ["pep-0557"]
+
+[[queries]]
+category = "cross-lingual"
+query = "パッケージをビルドするのに必要なものを宣言するファイル"
+expect = ["pep-0518"]
+
+[[queries]]
+category = "cross-lingual"
+query = "ファイルを開いたら必ず閉じる、といった後始末を確実にする構文"
+expect = ["pep-0343"]
+
+[[queries]]
+category = "cross-lingual"
+query = "文字列の中に式を直接埋め込める書き方"
+expect = ["pep-0498"]
+
+[[queries]]
+category = "cross-lingual"
+query = "コルーチンを書くための専用の構文を Python に追加する"
+expect = ["pep-0492"]
+
+[[queries]]
+category = "cross-lingual"
+query = "イベントループを中心にした、非同期入出力の標準ライブラリ"
+expect = ["pep-3156"]
+
+[[queries]]
+category = "cross-lingual"
+query = "関数の定義の上に @ を付けて機能を足す構文"
+expect = ["pep-0318"]
+
+[[queries]]
+category = "cross-lingual"
+query = "エラーを呼び出し元にそのまま伝える、短い演算子"
+expect = ["rust-rfc-0243"]
+
+[[queries]]
+category = "cross-lingual"
+query = "メモリ上で動かしてはいけない値を、動かせないように保証する型"
+expect = ["rust-rfc-2349"]
+
+[[queries]]
+category = "cross-lingual"
+query = "配列の長さのような定数を、型のパラメータにする"
+expect = ["rust-rfc-2000"]
+
+[[queries]]
+category = "cross-lingual"
+query = "関連型にジェネリックなパラメータを持たせる"
+expect = ["rust-rfc-1598"]
+
+[[queries]]
+category = "cross-lingual"
+query = "より具体的な型のための実装で、汎用の実装を上書きする"
+expect = ["rust-rfc-1210"]
+
+[[queries]]
+category = "cross-lingual"
+query = "戻り値の具体的な型を隠して、満たすトレイトだけを示す"
+expect = ["rust-rfc-1522"]
+
+[[queries]]
+category = "cross-lingual"
+query = "クロージャが、構造体のうち使うフィールドだけを捕捉する"
+expect = ["rust-rfc-2229"]
+
+[[queries]]
+category = "cross-lingual"
+query = "軽量スレッドのための実行時の仕組みを、標準ライブラリから取り除く"
+expect = ["rust-rfc-0230"]
+
+[[queries]]
+category = "cross-lingual"
+query = "パターンマッチで参照を自動的に扱い、記号を書かずに済むようにする"
+expect = ["rust-rfc-2005"]

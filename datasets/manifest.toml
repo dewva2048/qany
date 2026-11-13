@@ -396,3 +396,883 @@ url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resou
 title = "オープンデータサポート団体への支援依頼書"
 source = "デジタル庁"
 license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+# --- Added to make evaluation harder: look-alike documents, and files kept under
+# --- uninformative names (opaque = true), as downloaded files often are.
+
+[[files]]
+path = "novels-ja/蜘蛛の糸.txt"
+url = "https://www.aozora.gr.jp/cards/000879/files/92_ruby_164.zip"
+title = "蜘蛛の糸"
+author = "芥川龍之介"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/鼻.txt"
+url = "https://www.aozora.gr.jp/cards/000879/files/42_ruby_154.zip"
+title = "鼻"
+author = "芥川龍之介"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/杜子春.html"
+url = "https://www.aozora.gr.jp/cards/000879/files/43015_17432.html"
+title = "杜子春"
+author = "芥川龍之介"
+source = "青空文庫"
+license = "Public domain"
+
+[[files]]
+path = "downloads/179_15255.html"
+url = "https://www.aozora.gr.jp/cards/000879/files/179_15255.html"
+title = "藪の中"
+author = "芥川龍之介"
+source = "青空文庫"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "novels-ja/トロッコ.txt"
+url = "https://www.aozora.gr.jp/cards/000879/files/43016_ruby_16663.zip"
+title = "トロッコ"
+author = "芥川龍之介"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/河童.txt"
+url = "https://www.aozora.gr.jp/cards/000879/files/69_ruby_1321.zip"
+title = "河童"
+author = "芥川龍之介"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/芋粥.txt"
+url = "https://www.aozora.gr.jp/cards/000879/files/55_ruby_1843.zip"
+title = "芋粥"
+author = "芥川龍之介"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/セロ弾きのゴーシュ.txt"
+url = "https://www.aozora.gr.jp/cards/000081/files/470_ruby_3987.zip"
+title = "セロ弾きのゴーシュ"
+author = "宮沢賢治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "downloads/473_ruby_467.txt"
+url = "https://www.aozora.gr.jp/cards/000081/files/473_ruby_467.zip"
+title = "よだかの星"
+author = "宮沢賢治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+opaque = true
+
+[[files]]
+path = "novels-ja/風の又三郎.txt"
+url = "https://www.aozora.gr.jp/cards/000081/files/462_ruby_716.zip"
+title = "風の又三郎"
+author = "宮沢賢治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/やまなし.html"
+url = "https://www.aozora.gr.jp/cards/000081/files/46605_31178.html"
+title = "やまなし"
+author = "宮沢賢治"
+source = "青空文庫"
+license = "Public domain"
+
+[[files]]
+path = "novels-ja/オツベルと象.txt"
+url = "https://www.aozora.gr.jp/cards/000081/files/466_ruby_1478.zip"
+title = "オツベルと象"
+author = "宮沢賢治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/どんぐりと山猫.txt"
+url = "https://www.aozora.gr.jp/cards/000081/files/43752_ruby_17595.zip"
+title = "どんぐりと山猫"
+author = "宮沢賢治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/富嶽百景.txt"
+url = "https://www.aozora.gr.jp/cards/000035/files/270_ruby_1164.zip"
+title = "富嶽百景"
+author = "太宰治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/駈込み訴え.txt"
+url = "https://www.aozora.gr.jp/cards/000035/files/277_ruby_33097.zip"
+title = "駈込み訴え"
+author = "太宰治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/女生徒.txt"
+url = "https://www.aozora.gr.jp/cards/000035/files/275_ruby_1532.zip"
+title = "女生徒"
+author = "太宰治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/斜陽.txt"
+url = "https://www.aozora.gr.jp/cards/000035/files/1565_ruby_8220.zip"
+title = "斜陽"
+author = "太宰治"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "downloads/799_14972.html"
+url = "https://www.aozora.gr.jp/cards/000148/files/799_14972.html"
+title = "夢十夜"
+author = "夏目漱石"
+source = "青空文庫"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "novels-ja/草枕.txt"
+url = "https://www.aozora.gr.jp/cards/000148/files/776_ruby_6020.zip"
+title = "草枕"
+author = "夏目漱石"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/三四郎.txt"
+url = "https://www.aozora.gr.jp/cards/000148/files/794_ruby_4237.zip"
+title = "三四郎"
+author = "夏目漱石"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/名人伝.txt"
+url = "https://www.aozora.gr.jp/cards/000119/files/621_ruby_661.zip"
+title = "名人伝"
+author = "中島敦"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/弟子.txt"
+url = "https://www.aozora.gr.jp/cards/000119/files/1738_ruby_16462.zip"
+title = "弟子"
+author = "中島敦"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/舞姫.txt"
+url = "https://www.aozora.gr.jp/cards/000129/files/58126_ruby_73643.zip"
+title = "舞姫"
+author = "森鴎外"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "downloads/45245_ruby_21882.txt"
+url = "https://www.aozora.gr.jp/cards/000129/files/45245_ruby_21882.zip"
+title = "高瀬舟"
+author = "森鴎外"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+opaque = true
+
+[[files]]
+path = "novels-ja/山椒大夫.txt"
+url = "https://www.aozora.gr.jp/cards/000129/files/689_ruby_23256.zip"
+title = "山椒大夫"
+author = "森鴎外"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "downloads/424_ruby_19825.txt"
+url = "https://www.aozora.gr.jp/cards/000074/files/424_ruby_19825.zip"
+title = "檸檬"
+author = "梶井基次郎"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+opaque = true
+
+[[files]]
+path = "novels-ja/桜の樹の下には.txt"
+url = "https://www.aozora.gr.jp/cards/000074/files/427_ruby_19792.zip"
+title = "桜の樹の下には"
+author = "梶井基次郎"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/ごん狐.txt"
+url = "https://www.aozora.gr.jp/cards/000121/files/628_ruby_649.zip"
+title = "ごん狐"
+author = "新美南吉"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/手袋を買いに.html"
+url = "https://www.aozora.gr.jp/cards/000121/files/637_13341.html"
+title = "手袋を買いに"
+author = "新美南吉"
+source = "青空文庫"
+license = "Public domain"
+
+[[files]]
+path = "novels-ja/おじいさんのランプ.txt"
+url = "https://www.aozora.gr.jp/cards/000121/files/635_ruby_4097.zip"
+title = "おじいさんのランプ"
+author = "新美南吉"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/堕落論.txt"
+url = "https://www.aozora.gr.jp/cards/001095/files/42620_ruby_21051.zip"
+title = "堕落論"
+author = "坂口安吾"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/桜の森の満開の下.txt"
+url = "https://www.aozora.gr.jp/cards/001095/files/42618_ruby_21052.zip"
+title = "桜の森の満開の下"
+author = "坂口安吾"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/科学者とあたま.txt"
+url = "https://www.aozora.gr.jp/cards/000042/files/2359_ruby_4688.zip"
+title = "科学者とあたま"
+author = "寺田寅彦"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/茶わんの湯.txt"
+url = "https://www.aozora.gr.jp/cards/000042/files/2363_ruby_4700.zip"
+title = "茶わんの湯"
+author = "寺田寅彦"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/雪.txt"
+url = "https://www.aozora.gr.jp/cards/001569/files/52468_ruby_49668.zip"
+title = "雪"
+author = "中谷宇吉郎"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-ja/学問のすすめ.txt"
+url = "https://www.aozora.gr.jp/cards/000296/files/47061_ruby_28378.zip"
+title = "学問のすすめ"
+author = "福沢諭吉"
+source = "青空文庫"
+license = "Public domain"
+unzip = "*.txt"
+
+[[files]]
+path = "novels-en/through-the-looking-glass.txt"
+url = "https://www.gutenberg.org/cache/epub/12/pg12.txt"
+title = "Through the Looking-Glass"
+author = "Lewis Carroll"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "novels-en/hound-of-the-baskervilles.txt"
+url = "https://www.gutenberg.org/cache/epub/2852/pg2852.txt"
+title = "The Hound of the Baskervilles"
+author = "Arthur Conan Doyle"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "novels-en/a-study-in-scarlet.txt"
+url = "https://www.gutenberg.org/cache/epub/244/pg244.txt"
+title = "A Study in Scarlet"
+author = "Arthur Conan Doyle"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "novels-en/tom-sawyer.txt"
+url = "https://www.gutenberg.org/cache/epub/74/pg74.txt"
+title = "The Adventures of Tom Sawyer"
+author = "Mark Twain"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "novels-en/a-modest-proposal.txt"
+url = "https://www.gutenberg.org/cache/epub/1080/pg1080.txt"
+title = "A Modest Proposal"
+author = "Jonathan Swift"
+source = "Project Gutenberg"
+license = "Public domain"
+
+[[files]]
+path = "downloads/pg43.txt"
+url = "https://www.gutenberg.org/cache/epub/43/pg43.txt"
+title = "The Strange Case of Dr. Jekyll and Mr. Hyde"
+author = "Robert Louis Stevenson"
+source = "Project Gutenberg"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "downloads/pg5200.txt"
+url = "https://www.gutenberg.org/cache/epub/5200/pg5200.txt"
+title = "Metamorphosis"
+author = "Franz Kafka"
+source = "Project Gutenberg"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "downloads/pg1952.txt"
+url = "https://www.gutenberg.org/cache/epub/1952/pg1952.txt"
+title = "The Yellow Wallpaper"
+author = "Charlotte Perkins Gilman"
+source = "Project Gutenberg"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "specs/rfc9111-http-caching.txt"
+url = "https://www.rfc-editor.org/rfc/rfc9111.txt"
+title = "RFC 9111: HTTP Caching"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/rfc9112-http1.1.txt"
+url = "https://www.rfc-editor.org/rfc/rfc9112.txt"
+title = "RFC 9112: HTTP/1.1"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/rfc9113-http2.txt"
+url = "https://www.rfc-editor.org/rfc/rfc9113.txt"
+title = "RFC 9113: HTTP/2"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/rfc9000-quic-transport.txt"
+url = "https://www.rfc-editor.org/rfc/rfc9000.txt"
+title = "RFC 9000: QUIC"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/rfc8446-tls1.3.txt"
+url = "https://www.rfc-editor.org/rfc/rfc8446.txt"
+title = "RFC 8446: TLS 1.3"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/rfc7541-hpack.txt"
+url = "https://www.rfc-editor.org/rfc/rfc7541.txt"
+title = "RFC 7541: HPACK"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/rfc9204-qpack.txt"
+url = "https://www.rfc-editor.org/rfc/rfc9204.txt"
+title = "RFC 9204: QPACK"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "specs/rfc3986-uri.txt"
+url = "https://www.rfc-editor.org/rfc/rfc3986.txt"
+title = "RFC 3986: URI Generic Syntax"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+
+[[files]]
+path = "downloads/rfc6455.txt"
+url = "https://www.rfc-editor.org/rfc/rfc6455.txt"
+title = "RFC 6455: The WebSocket Protocol"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+opaque = true
+
+[[files]]
+path = "downloads/rfc7519.txt"
+url = "https://www.rfc-editor.org/rfc/rfc7519.txt"
+title = "RFC 7519: JSON Web Token"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+opaque = true
+
+[[files]]
+path = "downloads/rfc6749.txt"
+url = "https://www.rfc-editor.org/rfc/rfc6749.txt"
+title = "RFC 6749: OAuth 2.0"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+opaque = true
+
+[[files]]
+path = "downloads/rfc8259.txt"
+url = "https://www.rfc-editor.org/rfc/rfc8259.txt"
+title = "RFC 8259: JSON"
+source = "RFC Editor"
+license = "IETF Trust Legal Provisions"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0020.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0020.rst"
+title = "PEP 20: The Zen of Python"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0257.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0257.rst"
+title = "PEP 257: Docstring Conventions"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0572.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0572.rst"
+title = "PEP 572: Assignment Expressions"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0634.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0634.rst"
+title = "PEP 634: Structural Pattern Matching"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0492.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0492.rst"
+title = "PEP 492: Coroutines with async and await syntax"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0557.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0557.rst"
+title = "PEP 557: Data Classes"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0440.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0440.rst"
+title = "PEP 440: Version Identification"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0518.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0518.rst"
+title = "PEP 518: Build System Requirements"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-3156.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-3156.rst"
+title = "PEP 3156: asyncio"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0343.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0343.rst"
+title = "PEP 343: The with Statement"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0498.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0498.rst"
+title = "PEP 498: f-strings"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0289.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0289.rst"
+title = "PEP 289: Generator Expressions"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/pep-0318.rst"
+url = "https://raw.githubusercontent.com/python/peps/main/peps/pep-0318.rst"
+title = "PEP 318: Decorators"
+source = "python/peps"
+license = "Public domain"
+opaque = true
+
+[[files]]
+path = "design-docs/rust-rfc-0243-trait-based-exception-handling.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/0243-trait-based-exception-handling.md"
+title = "RFC 243: the ? operator"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-1210-impl-specialization.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/1210-impl-specialization.md"
+title = "RFC 1210: specialization"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-2000-const-generics.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/2000-const-generics.md"
+title = "RFC 2000: const generics"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-1522-conservative-impl-trait.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/1522-conservative-impl-trait.md"
+title = "RFC 1522: impl Trait"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-2349-pin.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/2349-pin.md"
+title = "RFC 2349: Pin"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-1598-generic_associated_types.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/1598-generic_associated_types.md"
+title = "RFC 1598: generic associated types"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-0401-coercions.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/0401-coercions.md"
+title = "RFC 401: coercions"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-2005-match-ergonomics.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/2005-match-ergonomics.md"
+title = "RFC 2005: match ergonomics"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-2229-capture-disjoint-fields.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/2229-capture-disjoint-fields.md"
+title = "RFC 2229: closures capture disjoint fields"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "design-docs/rust-rfc-0230-remove-runtime.md"
+url = "https://raw.githubusercontent.com/rust-lang/rfcs/master/text/0230-remove-runtime.md"
+title = "RFC 230: remove the runtime"
+source = "rust-lang/rfcs"
+license = "MIT OR Apache-2.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-configmap.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/configuration/configmap.md"
+title = "ConfigMap"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-secret.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/configuration/secret.md"
+title = "Secret"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-ingress.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/services-networking/ingress.md"
+title = "Ingress"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-statefulset.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/workloads/controllers/statefulset.md"
+title = "StatefulSet"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-daemonset.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/workloads/controllers/daemonset.md"
+title = "DaemonSet"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-job.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/workloads/controllers/job.md"
+title = "Job"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-cronjob.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/workloads/controllers/cron-jobs.md"
+title = "CronJob"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-replicaset.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/workloads/controllers/replicaset.md"
+title = "ReplicaSet"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-namespaces.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/overview/working-with-objects/namespaces.md"
+title = "Namespace"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-volumes.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/storage/volumes.md"
+title = "ボリューム"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-persistent-volumes.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/storage/persistent-volumes.md"
+title = "永続ボリューム"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-network-policies.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/services-networking/network-policies.md"
+title = "ネットワークポリシー"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-taint-and-toleration.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/scheduling-eviction/taint-and-toleration.md"
+title = "TaintとToleration"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "tech-docs-ja/kubernetes-nodes.md"
+url = "https://raw.githubusercontent.com/kubernetes/website/main/content/ja/docs/concepts/architecture/nodes.md"
+title = "ノード"
+source = "kubernetes/website"
+license = "CC BY 4.0"
+
+[[files]]
+path = "gov-ja/DS-121_アジャイル開発実践ガイドブック.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/150a60b4/20220422_resources_standard_guidelines_guidebook_01.pdf"
+title = "DS-121 アジャイル開発実践ガイドブック"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "downloads/20230411_resources_standard_guidelines_guideline_01.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/1b65a1dc/20230411_resources_standard_guidelines_guideline_01.pdf"
+title = "DS-201 政府情報システムにおけるセキュリティリスク分析ガイドライン"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+opaque = true
+
+[[files]]
+path = "gov-ja/DS-202_CICDパイプラインにおけるセキュリティの留意点に関する.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/33f31336/20240329_resources_standard_guidelines_guideline_01.pdf"
+title = "DS-202 CI/CDパイプラインにおけるセキュリティの留意点に関する技術レポート"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/DS-210_ゼロトラストアーキテクチャ適用方針.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/5efa5c3b/20220630_resources_standard_guidelines_guidelines_04.pdf"
+title = "DS-210 ゼロトラストアーキテクチャ適用方針"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "downloads/20240131_resources_standard_guidelines_guidelines_03.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/ef841b43/20240131_resources_standard_guidelines_guidelines_03.pdf"
+title = "DS-211 常時リスク診断・対処(CRSA)のエンタープライズアーキテクチャ(EA)"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+opaque = true
+
+[[files]]
+path = "gov-ja/DS-212_ゼロトラストアーキテクチャ適用方針における属性ベースアク.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/e5b49450/20230411_resources_standard_guidelines_guideline_03.pdf"
+title = "DS-212 ゼロトラストアーキテクチャ適用方針における属性ベースアクセス制御に関する技術レポート"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "downloads/20230411_resources_standard_guidelines_guideline_05.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/a84dbb17/20230411_resources_standard_guidelines_guideline_05.pdf"
+title = "DS-220 政府情報システムにおけるサイバーセキュリティフレームワーク導入に関する技術レポート"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+opaque = true
+
+[[files]]
+path = "downloads/20240206_resources_standard_guidelines_guidelines_01.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/7fefc9ee/20240206_resources_standard_guidelines_guidelines_01.pdf"
+title = "DS-221 政府情報システムにおける脆弱性診断導入ガイドライン"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+opaque = true
+
+[[files]]
+path = "gov-ja/DS-222_脅威の検知・対応のためのログ取得・分析導入ガイドブック.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/444f02f0/20260331_resources_standard_guidelines_technical_report_01.pdf"
+title = "DS-222 政府情報システムにおける脅威の検知・対応のためのログ取得・分析導入ガイドブック"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "downloads/20230411_resources_standard_guidelines_guideline_07.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/9f746654/20230411_resources_standard_guidelines_guideline_07.pdf"
+title = "DS-231 セキュリティ統制のカタログ化に関する技術レポート"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+opaque = true
+
+[[files]]
+path = "gov-ja/DS-310_クラウドサービスの適切な利用に係る基本方針.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/a612d406/20250619_resources_standard_guidelines_guideline_08.pdf"
+title = "DS-310 政府情報システムにおけるクラウドサービスの適切な利用に係る基本方針"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/DS-500_行政手続等におけるトラストおよびデジタルアイデンティティ.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/fc5cbe4a/20260224_resources_standard_guideline_trustidentityoverview_01.pdf"
+title = "DS-500 行政手続等におけるトラストおよびデジタルアイデンティティに関するガイドライン群"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "gov-ja/DS-511_行政手続等での本人確認におけるデジタルアイデンティティの.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/12cb1a6c/20250930_resources_standard_guideline_identityverification_01.pdf"
+title = "DS-511 行政手続等での本人確認におけるデジタルアイデンティティの取扱いに関するガイドライン"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "downloads/20230411_resources_standard_guidelines_guideline_09.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/d92a1cf2/20230411_resources_standard_guidelines_guideline_09.pdf"
+title = "DS-531 処分通知等のデジタル化に係る基本的な考え方"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+opaque = true
+
+[[files]]
+path = "gov-ja/DS-900_Webサイト等の整備及び廃止に係るドメイン管理ガイドライ.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/addca50c/20250619_resources_standard_guidelines_guideline_09.pdf"
+title = "DS-900 Webサイト等の整備及び廃止に係るドメイン管理ガイドライン"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+
+[[files]]
+path = "downloads/20230719_resources_standard_guidelines_guideline_01.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/4d3bf58a/20230719_resources_standard_guidelines_guideline_01.pdf"
+title = "DS-910 安全保障等の機微な情報等に係る政府情報システムの取扱い"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"
+opaque = true
+
+[[files]]
+path = "gov-ja/DS-920_行政の進化と革新のための生成AIの調達・利活用に係るガイ.pdf"
+url = "https://www.digital.go.jp/assets/contents/node/information/field_ref_resources/decb64eb-f26e-41cb-8d37-f3dd173108b8/59054b35/20260612_resources_standard_guidelines_guideline_01.pdf"
+title = "DS-920 行政の進化と革新のための生成AIの調達・利活用に係るガイドライン"
+source = "デジタル庁"
+license = "公共データ利用規約 第1.0版 (CC BY 4.0 互換)"

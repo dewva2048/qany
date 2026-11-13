@@ -75,3 +75,35 @@ def test_get_text_reproduces_file_and_slices_lines(indexed, docs):
     assert get_text(indexed, str(path))["text"] == path.read_text(encoding="utf-8")
     assert get_text(indexed, str(path), lines=(1, 3))["text"] == "# 長い文書\n\n## 第1節"
     assert get_text(indexed, str(docs / "missing.md")) is None
+
+
+def test_results_report_how_strongly_they_match(indexed, docs, reindex):
+    (docs / "phrase.txt").write_text("the quick brown fox jumps\n", encoding="utf-8")
+    (docs / "scattered.txt").write_text("a brown dog, a quick cat, and a fox\n", encoding="utf-8")
+    (docs / "partial.txt").write_text("only the fox appears here\n", encoding="utf-8")
+    reindex()
+
+    data = search_text(indexed, "quick brown fox")
+
+    assert [(r["name"], r["level"]) for r in data["results"]] == [
+        ("phrase.txt", "phrase"),
+        ("scattered.txt", "all"),
+        ("partial.txt", "any"),
+    ]
+    assert search_text(indexed, "東京")["results"][0]["level"] == "all"
+
+
+def test_short_ascii_terms_match_whole_words_only(indexed, docs, reindex):
+    (docs / "ai.txt").write_text("Rules for using AI in government.\n", encoding="utf-8")
+    (docs / "said.txt").write_text("She said it again, plainly.\n", encoding="utf-8")
+    (docs / "mixed.txt").write_text("生成AIの調達と利用\n", encoding="utf-8")
+    reindex()
+
+    data = search_text(indexed, "ai")
+
+    assert set(names(data)) == {"ai.txt", "mixed.txt"}
+    snippets = {r["name"]: r["match"]["snippet"] for r in data["results"]}
+    assert snippets["ai.txt"] == "Rules for using <<AI>> in government."
+    assert snippets["mixed.txt"] == "生成<<AI>>の調達と利用"
+    # Japanese short terms still match inside longer words.
+    assert names(search_text(indexed, "東京")) == ["contract.md"]

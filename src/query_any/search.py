@@ -30,6 +30,24 @@ def parse_terms(query: str) -> list[str]:
     return list(seen)
 
 
+def _is_short_word(term: str) -> bool:
+    """Short alphanumeric terms such as "AI" or "Go", which must not match inside other words."""
+    return len(term) < _MIN_FTS_CHARS and term.isascii() and term.isalnum()
+
+
+def _term_pattern(term: str) -> str:
+    escaped = re.escape(term)
+    return rf"(?<![A-Za-z0-9]){escaped}(?![A-Za-z0-9])" if _is_short_word(term) else escaped
+
+
+
+def _short_term_clause(term: str) -> tuple[str, str]:
+    """SQL condition and parameter that match a term too short for the trigram index."""
+    if _is_short_word(term):
+        return "qany_has_word(c.text, ?)", term
+    return "c.text LIKE ? ESCAPE '\\'", _like(term)
+
+
 def _like(term: str) -> str:
     escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
@@ -54,8 +72,9 @@ def _fts_rows(store, long_terms, short_terms, operator, source, exts, limit):
     where = ["chunks_fts MATCH ?"]
     params: list = [_fts_query(long_terms, operator)]
     for term in short_terms:
-        where.append("c.text LIKE ? ESCAPE '\\'")
-        params.append(_like(term))
+        clause, param = _short_term_clause(term)
+        where.append(clause)
+        params.append(param)
     extra_where, extra_params = _filters(source, exts)
     sql = _SELECT.format(
         score="-bm25(chunks_fts)",
@@ -68,8 +87,9 @@ def _fts_rows(store, long_terms, short_terms, operator, source, exts, limit):
 
 
 def _like_rows(store, terms, operator, source, exts, limit):
-    matches = f" {operator} ".join(["c.text LIKE ? ESCAPE '\\'"] * len(terms))
-    params: list = [_like(t) for t in terms]
+    clauses = [_short_term_clause(t) for t in terms]
+    matches = f" {operator} ".join(clause for clause, _ in clauses)
+    params: list = [param for _, param in clauses]
     extra_where, extra_params = _filters(source, exts)
     sql = _SELECT.format(
         score="0.0", tables="chunks c", where=" AND ".join([f"({matches})"] + extra_where)
@@ -77,8 +97,7 @@ def _like_rows(store, terms, operator, source, exts, limit):
     rows = store.db.execute(sql + " LIMIT ?", params + extra_params + [limit]).fetchall()
 
     def occurrences(row) -> float:
-        text = row["text"].lower()
-        return float(sum(text.count(t.lower()) for t in terms))
+        return float(sum(len(re.findall(_term_pattern(t), row["text"], re.IGNORECASE)) for t in terms))
 
     scored = [(occurrences(r), r) for r in rows]
     scored.sort(key=lambda pair: -pair[0])
@@ -87,13 +106,13 @@ def _like_rows(store, terms, operator, source, exts, limit):
 
 def _snippet(text: str, terms: list[str], before: int = 40, after: int = 120) -> tuple[str, int]:
     """Return a marked excerpt around the first matching term and the match offset."""
-    lowered = text.lower()
-    positions = [p for p in (lowered.find(t.lower()) for t in terms) if p >= 0]
+    found = (re.search(_term_pattern(t), text, re.IGNORECASE) for t in terms)
+    positions = [m.start() for m in found if m]
     position = min(positions) if positions else 0
     start = max(0, position - before)
     end = min(len(text), position + after)
     excerpt = re.sub(r"\s+", " ", text[start:end]).strip()
-    pattern = "|".join(re.escape(t) for t in sorted(terms, key=len, reverse=True))
+    pattern = "|".join(_term_pattern(t) for t in sorted(terms, key=len, reverse=True))
     if pattern:
         excerpt = re.sub(
             pattern, lambda m: f"{_MARK_OPEN}{m.group(0)}{_MARK_CLOSE}", excerpt, flags=re.IGNORECASE
@@ -101,7 +120,7 @@ def _snippet(text: str, terms: list[str], before: int = 40, after: int = 120) ->
     return ("…" if start > 0 else "") + excerpt + ("…" if end < len(text) else ""), position
 
 
-def _result(row, score: float, terms: list[str]) -> dict:
+def _result(row, score: float, terms: list[str], level: str | None = None) -> dict:
     snippet, position = _snippet(row["text"], terms)
     line = row["line_start"] + row["text"].count("\n", 0, position)
     heading = row["heading"]
@@ -119,6 +138,7 @@ def _result(row, score: float, terms: list[str]) -> dict:
         "size": row["size"],
         "modified": datetime.fromtimestamp(row["mtime_ns"] / 1e9).astimezone().isoformat(timespec="seconds"),
         "score": round(score, 4),
+        "level": level,
         "match": {
             "page": row["page"],
             "line": line,
@@ -136,26 +156,35 @@ def search_text(
     source: str | None = None,
     exts: list[str] | None = None,
 ) -> dict:
-    """Full-text search. Returns one result per file, using its best-scoring chunk."""
+    """Full-text search. Returns one result per file, using its best-scoring chunk.
+
+    Results come in three levels, strongest first, and each carries its `level`:
+    "phrase" (the whole query appears as written), "all" (every term is in one chunk),
+    and "any" (only some terms are), which is used only to fill up the result list.
+    """
     started = time.perf_counter()
     terms = parse_terms(query)
     long_terms = [t for t in terms if len(t) >= _MIN_FTS_CHARS]
     short_terms = [t for t in terms if len(t) < _MIN_FTS_CHARS]
     fetch = limit * 8
+    results: dict[int, dict] = {}
 
-    scored: list[tuple[float, object]] = []
+    def collect(scored, level: str) -> None:
+        for score, row in scored:
+            if row["file_id"] not in results:
+                results[row["file_id"]] = _result(row, score, terms, level)
+
+    if len(terms) > 1:
+        phrase = " ".join(terms)
+        rows = _fts_rows(store, [phrase], [], "AND", source, exts, fetch)
+        collect([(r["score"], r) for r in rows], "phrase")
+
     if long_terms:
         rows = _fts_rows(store, long_terms, short_terms, "AND", source, exts, fetch)
-        scored = [(r["score"], r) for r in rows]
+        collect([(r["score"], r) for r in rows], "all")
     elif short_terms:
-        scored = _like_rows(store, short_terms, "AND", source, exts, fetch * 4)
+        collect(_like_rows(store, short_terms, "AND", source, exts, fetch * 4), "all")
 
-    results: dict[int, dict] = {}
-    for score, row in scored:
-        if row["file_id"] not in results:
-            results[row["file_id"]] = _result(row, score, terms)
-
-    # All terms must share a chunk above; when that finds too little, accept any term.
     if len(results) < limit and len(terms) > 1:
         loose: list[tuple[float, object]] = []
         if long_terms:
@@ -163,9 +192,7 @@ def search_text(
             loose += [(r["score"], r) for r in rows]
         if short_terms:
             loose += _like_rows(store, short_terms, "OR", source, exts, fetch * 4)
-        for score, row in loose:
-            if row["file_id"] not in results:
-                results[row["file_id"]] = _result(row, score, terms)
+        collect(loose, "any")
 
     return {
         "query": query,
@@ -226,7 +253,7 @@ def search_semantic(
             results.clear()
             for row in rows:
                 if row["file_id"] not in results:
-                    results[row["file_id"]] = _result(row, 1 - distances[row["id"]], terms)
+                    results[row["file_id"]] = _result(row, 1 - distances[row["id"]], terms, "semantic")
                 if len(results) >= limit:
                     break
             if len(results) >= limit or k >= min(total, _MAX_NEIGHBORS):
@@ -246,6 +273,10 @@ def search_semantic(
 _RRF_K = 60
 # How many files each search contributes to the fusion.
 _FUSION_DEPTH = 30
+# Weight of each ranking in the fusion. A file matching the query as a phrase is counted in
+# both "phrase" and "text". Files that match only some of the terms ("any") are left out:
+# for a query written as a sentence they are mostly noise and would outvote semantic search.
+_FUSION_WEIGHTS = {"phrase": 1.0, "text": 1.0, "semantic": 1.0, "any": 0.0}
 
 
 def search_hybrid(
@@ -259,7 +290,7 @@ def search_hybrid(
 ) -> dict:
     """Fuse full-text and semantic results with reciprocal rank fusion.
 
-    The score is the fused value; `ranks` records where each search placed the file.
+    The score is the fused value; `ranks` records where each ranking placed the file.
     """
     started = time.perf_counter()
     text = search_text(store, query, limit=_FUSION_DEPTH, source=source, exts=exts)["results"]
@@ -267,12 +298,21 @@ def search_hybrid(
         store, embedder, query, limit=_FUSION_DEPTH, source=source, exts=exts
     )["results"]
 
+    rankings = {
+        "phrase": [r for r in text if r["level"] == "phrase"],
+        "text": [r for r in text if r["level"] in ("phrase", "all")],
+        "semantic": semantic,
+        "any": [r for r in text if r["level"] == "any"],
+    }
     fused: dict[str, dict] = {}
-    for kind, ranking in (("text", text), ("semantic", semantic)):
+    for kind, ranking in rankings.items():
+        weight = _FUSION_WEIGHTS[kind]
+        if not weight:
+            continue
         for rank, result in enumerate(ranking, start=1):
-            # The full-text result comes first, so its highlighted snippet is the one kept.
+            # Full-text rankings come first, so their highlighted snippet is the one kept.
             entry = fused.setdefault(result["path"], {**result, "score": 0.0, "ranks": {}})
-            entry["score"] += 1 / (_RRF_K + rank)
+            entry["score"] += weight / (_RRF_K + rank)
             entry["ranks"][kind] = rank
     results = sorted(fused.values(), key=lambda r: -r["score"])[:limit]
     for result in results:

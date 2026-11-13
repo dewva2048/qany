@@ -1,10 +1,24 @@
 from __future__ import annotations
 
+import re
 import sqlite3
 import time
 from pathlib import Path
 
 import sqlite_vec
+
+_WORD_PATTERNS: dict[str, re.Pattern] = {}
+
+
+def _has_word(text: str, term: str) -> bool:
+    """SQL function: does `text` contain `term` as a whole alphanumeric word (ignoring case)?"""
+    pattern = _WORD_PATTERNS.get(term)
+    if pattern is None:
+        pattern = _WORD_PATTERNS[term] = re.compile(
+            rf"(?<![A-Za-z0-9]){re.escape(term)}(?![A-Za-z0-9])", re.IGNORECASE
+        )
+    return pattern.search(text) is not None
+
 
 SCHEMA_VERSION = "1"
 # Shrinking rewrites the whole file, so it only runs when this share of it is unused.
@@ -70,6 +84,7 @@ class Store:
         self.db.enable_load_extension(True)
         sqlite_vec.load(self.db)
         self.db.enable_load_extension(False)
+        self.db.create_function("qany_has_word", 2, _has_word, deterministic=True)
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)

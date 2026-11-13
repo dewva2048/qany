@@ -1,4 +1,5 @@
-"""Run datasets/queries.toml against the test corpus and report the hit rate per category.
+"""Run datasets/queries.toml against the test corpus and report, per category, how often
+the expected file is ranked first, how often it is in the top N, and the mean reciprocal rank.
 
 Usage: uv run python scripts/eval_queries.py [--kind text|semantic|hybrid] [--top N] [--full] [-v]
        (semantic and hybrid run the local embedding model)
@@ -23,6 +24,7 @@ from query_any.store import Store
 ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "datasets" / "corpus"
 QUERIES = ROOT / "datasets" / "queries.toml"
+MANIFEST = ROOT / "datasets" / "manifest.toml"
 DB = ROOT / "datasets" / "index.sqlite"
 SOURCE = "corpus"
 
@@ -66,8 +68,11 @@ def main() -> int:
 
     with QUERIES.open("rb") as f:
         queries = tomllib.load(f)["queries"]
+    with MANIFEST.open("rb") as f:
+        opaque = {Path(e["path"]).name for e in tomllib.load(f)["files"] if e.get("opaque")}
 
-    totals: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    # group -> [hits at 1, hits in top N, sum of reciprocal ranks, count]
+    totals: dict[str, list[float]] = defaultdict(lambda: [0, 0, 0.0, 0])
     lines: list[str] = []
     for entry in queries:
         results = run(entry["query"])["results"]
@@ -76,20 +81,33 @@ def main() -> int:
             (i for i, name in enumerate(names, start=1) if any(e in name for e in entry["expect"])),
             None,
         )
-        totals[entry["category"]][1] += 1
-        if rank:
-            totals[entry["category"]][0] += 1
+        groups = [entry["category"], "total"]
+        # Queries whose every acceptable answer is a file with an uninformative name.
+        if all(any(e in name for name in opaque) for e in entry["expect"]):
+            groups.append("opaque names")
+        for group in groups:
+            totals[group][3] += 1
+            if rank:
+                totals[group][0] += rank == 1
+                totals[group][1] += 1
+                totals[group][2] += 1 / rank
         if rank is None or args.verbose:
             mark = f"hit@{rank}" if rank else "MISS "
             got = ", ".join(names[:3]) or "(no results)"
             lines.append(f"  {mark} [{entry['category']}] {entry['query']}\n         -> {got}")
     store.close()
 
-    print(f"{args.kind} search, hit rate in top {args.top}, by category:")
-    for category, (hits, count) in totals.items():
-        print(f"  {category:14} {hits:2}/{count}")
-    hits = sum(h for h, _ in totals.values())
-    print(f"  {'total':14} {hits:2}/{len(queries)}\n")
+    print(f"{args.kind} search over {len(queries)} queries")
+    print(f"  {'':14} {'1st':>8} {'top ' + str(args.top):>8} {'MRR':>6}")
+    order = [g for g in totals if g not in ("total", "opaque names")] + ["opaque names", "total"]
+    for group in order:
+        first, hits, reciprocal, count = totals[group]
+        if group == "opaque names":
+            print("  " + "-" * 38)
+        print(
+            f"  {group:14} {f'{int(first)}/{count}':>8} {f'{int(hits)}/{count}':>8} {reciprocal / count:>6.3f}"
+        )
+    print()
     print("\n".join(lines))
     return 0
 

@@ -3,8 +3,9 @@
 Usage: uv run python scripts/compare_embeddings.py MODEL [MODEL ...] [--no-context]
 
 For each model, embeds every chunk in datasets/index.sqlite and every query in
-datasets/queries.toml, then reports the hit rate in the top 5 files per category for
-semantic search alone and for semantic + full-text fused with reciprocal rank fusion.
+datasets/queries.toml, then reports per category how often the expected file is ranked
+first, how often it is in the top 5, and the mean reciprocal rank, for semantic search
+alone and for semantic + full-text fused with reciprocal rank fusion.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ DB = ROOT / "datasets" / "index.sqlite"
 QUERIES = ROOT / "datasets" / "queries.toml"
 TOP = 5
 RRF_K = 60
+FUSION_DEPTH = 30
 
 # (query prefix, document prefix) each model family was trained with.
 PREFIXES = {
@@ -46,8 +48,23 @@ def prefixes_for(model: str) -> tuple[str, str]:
     return "", ""
 
 
-def hit(names: list[str], expect: list[str]) -> bool:
-    return any(e in name for name in names[:TOP] for e in expect)
+def rank_of(names: list[str], expect: list[str]) -> int | None:
+    """1-based position of the first expected file within the top results, if any."""
+    return next((i for i, n in enumerate(names[:TOP], start=1) if any(e in n for e in expect)), None)
+
+
+def summarize(ranks: dict[str, list[int | None]]) -> dict:
+    """Per category and overall: ranked first, in the top results, mean reciprocal rank."""
+    groups = dict(ranks)
+    groups["total"] = [r for values in ranks.values() for r in values]
+    return {
+        name: {
+            "first": f"{sum(r == 1 for r in values)}/{len(values)}",
+            "top": f"{sum(r is not None for r in values)}/{len(values)}",
+            "mrr": round(sum(1 / r for r in values if r) / len(values), 3),
+        }
+        for name, values in groups.items()
+    }
 
 
 def main() -> None:
@@ -69,9 +86,17 @@ def main() -> None:
         queries = tomllib.load(f)["queries"]
 
     store = Store(DB)
-    text_rankings = [
-        [r["name"] for r in search_text(store, q["query"], limit=20)["results"]] for q in queries
-    ]
+    # The same full-text rankings the product fuses: files matching the whole query as a
+    # phrase, and files matching every term. Files matching only some terms are left out.
+    text_rankings = []
+    for q in queries:
+        results = search_text(store, q["query"], limit=FUSION_DEPTH)["results"]
+        text_rankings.append(
+            (
+                [r["name"] for r in results if r["level"] == "phrase"],
+                [r["name"] for r in results if r["level"] in ("phrase", "all")],
+            )
+        )
     store.close()
 
     for model_name in args.models:
@@ -98,28 +123,24 @@ def main() -> None:
         )
         query_ms = (time.perf_counter() - started) * 1000 / len(queries)
 
-        totals = defaultdict(lambda: [0, 0, 0])  # category -> [semantic hits, hybrid hits, count]
-        misses = []
+        semantic_ranks: dict[str, list] = defaultdict(list)
+        hybrid_ranks: dict[str, list] = defaultdict(list)
         for index, query in enumerate(queries):
             scores = docs @ query_vectors[index]
             semantic: list[str] = []
             for chunk in np.argsort(-scores):
                 if file_names[chunk] not in semantic:
                     semantic.append(file_names[chunk])
-                    if len(semantic) >= 20:
+                    if len(semantic) >= FUSION_DEPTH:
                         break
             fused: dict[str, float] = defaultdict(float)
-            for ranking in (semantic, text_rankings[index]):
+            for ranking in (*text_rankings[index], semantic):
                 for rank, name in enumerate(ranking, start=1):
                     fused[name] += 1 / (RRF_K + rank)
             hybrid = sorted(fused, key=lambda name: -fused[name])
 
-            entry = totals[query["category"]]
-            entry[2] += 1
-            entry[0] += hit(semantic, query["expect"])
-            entry[1] += hit(hybrid, query["expect"])
-            if not hit(hybrid, query["expect"]):
-                misses.append({"query": query["query"], "got": hybrid[:3]})
+            semantic_ranks[query["category"]].append(rank_of(semantic, query["expect"]))
+            hybrid_ranks[query["category"]].append(rank_of(hybrid, query["expect"]))
 
         print(
             json.dumps(
@@ -131,11 +152,8 @@ def main() -> None:
                     "embed_seconds": round(embed_seconds, 1),
                     "chunks_per_second": round(len(rows) / embed_seconds, 1),
                     "query_ms": round(query_ms, 1),
-                    "semantic": {c: f"{v[0]}/{v[2]}" for c, v in totals.items()},
-                    "hybrid": {c: f"{v[1]}/{v[2]}" for c, v in totals.items()},
-                    "semantic_total": sum(v[0] for v in totals.values()),
-                    "hybrid_total": sum(v[1] for v in totals.values()),
-                    "hybrid_misses": misses,
+                    "semantic": summarize(semantic_ranks),
+                    "hybrid": summarize(hybrid_ranks),
                 },
                 ensure_ascii=False,
             ),

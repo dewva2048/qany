@@ -151,3 +151,23 @@ def test_hybrid_still_answers_when_no_words_match(indexed, embedder):
     data = search_hybrid(indexed, embedder, "名前の無い猫の物語")
     assert names(data)[0] == "cat.md"
     assert data["results"][0]["ranks"] == {"semantic": 1}
+
+
+def test_hybrid_ignores_files_that_match_only_some_terms(docs, store, reindex, embedder):
+    (docs / "answer.md").write_text("行政が生成モデルを調達して利用するときの決まり\n", encoding="utf-8")
+    for i in range(6):
+        (docs / f"noise{i}.txt").write_text(f"alpha beta gamma delta {i} " * 20, encoding="utf-8")
+    reindex()
+    embed_pending(store, embedder)
+
+    data = search_hybrid(store, embedder, "行政が生成モデルを調達して利用する決まり alpha")
+
+    assert names(data)[0] == "answer.md"
+    assert all("any" not in r["ranks"] for r in data["results"])
+
+
+def test_hybrid_counts_a_phrase_match_twice(indexed, embedder):
+    data = search_hybrid(indexed, embedder, "status codes")
+    top = data["results"][0]
+    assert top["name"] == "http.txt"
+    assert top["ranks"] == {"phrase": 1, "text": 1, "semantic": 1}
