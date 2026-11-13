@@ -1,9 +1,8 @@
-"""Local web GUI that drives the qany CLI.
+"""The qany daemon: a local HTTP server that keeps the models loaded.
 
-The server holds no search logic of its own. Most requests run a `qany ... --json`
-subprocess and relay its output, so what the page shows is exactly what the CLI returns.
-Semantic and hybrid searches call the same search functions in this process instead,
-because a subprocess would load the embedding model again for every query.
+It serves the search page (`qany gui`), answers the CLI when it asks for searches that
+need a model, and re-indexes sources when their files change. Every answer comes from the
+same functions the CLI calls; the reply names the CLI command that gives the same result.
 """
 
 from __future__ import annotations
@@ -11,6 +10,7 @@ from __future__ import annotations
 import json
 import secrets
 import shlex
+import signal
 import socketserver
 import subprocess
 import sys
@@ -19,46 +19,33 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from .. import client
 from ..config import Config, load_config
-from ..providers.embedding import LazyModel, ProviderUnavailable, get_embedder
-from ..providers.rerank import get_reranker
-from ..search import NoVectors, search_hybrid, search_semantic
-from ..store import Store
+from ..service import KINDS, Service, ServiceError
 
 _PAGE = Path(__file__).with_name("index.html")
-_CLI = [sys.executable, "-m", "query_any.cli"]
-_TOKEN_HEADER = "X-Qany-Token"
-_INDEX_TIMEOUT_SECONDS = 3600
-_TIMEOUT_SECONDS = 60
-_KINDS = {"text", "name", "semantic", "hybrid"}
-_MODEL_KINDS = {"semantic": search_semantic, "hybrid": search_hybrid}
-
-
-def run_cli(args: list[str], timeout: int = _TIMEOUT_SECONDS) -> dict:
-    """Run a qany subcommand and return its parsed JSON output with timing."""
-    started = time.perf_counter()
-    try:
-        process = subprocess.run(_CLI + args, capture_output=True, text=True, timeout=timeout)
-        code, stdout, stderr = process.returncode, process.stdout, process.stderr
-    except subprocess.TimeoutExpired:
-        code, stdout, stderr = -1, "", f"timed out after {timeout} s"
-    data = None
-    if code == 0:
-        try:
-            data = json.loads(stdout)
-        except json.JSONDecodeError:
-            stderr = stderr or "CLI did not return JSON"
-    return {
-        "command": shlex.join(["qany"] + args),
-        "exit_code": code,
-        "elapsed_ms": round((time.perf_counter() - started) * 1000),
-        "data": data,
-        "error": (stderr.strip() or f"exit code {code}") if data is None else None,
-    }
+_TOKEN_HEADER = client.TOKEN_HEADER
 
 
 def _first(params: dict, key: str) -> str:
     return params.get(key, [""])[0].strip()
+
+
+def _reply(args: list[str], run) -> dict:
+    """Run one operation and describe it the way the page and the CLI client expect."""
+    started = time.perf_counter()
+    data, error = None, None
+    try:
+        data = run()
+    except (ServiceError, ValueError) as e:
+        error = str(e)
+    return {
+        "command": shlex.join(["qany"] + args),
+        "exit_code": 0 if error is None else 1,
+        "elapsed_ms": round((time.perf_counter() - started) * 1000),
+        "data": data,
+        "error": error,
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -101,6 +88,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         url = urlsplit(self.path)
         params = parse_qs(url.query)
+        service = self.server.service
         if url.path == "/":
             page = _PAGE.read_text(encoding="utf-8").replace("__QANY_TOKEN__", self.server.token)
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
@@ -110,27 +98,57 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "q is required"}, 400)
                 return
             kind = _first(params, "kind") or "text"
-            if kind not in _KINDS:
+            if kind not in KINDS:
                 self._json({"error": f"unknown kind: {kind}"}, 400)
                 return
-            args = ["search", query, "--kind", kind, "--json", "-n", _first(params, "n") or "20"]
-            if ext := _first(params, "ext"):
+            try:
+                limit = int(_first(params, "n") or "20")
+            except ValueError:
+                self._json({"error": "n must be a number"}, 400)
+                return
+            ext, source, only_in = _first(params, "ext"), _first(params, "source"), _first(params, "only_in")
+            deep = _first(params, "deep") == "1"
+            args = ["search", query, "--kind", kind, "--json", "-n", str(limit)]
+            if ext:
                 args += ["--ext", ext]
-            if kind == "hybrid" and _first(params, "deep") == "1":
+            if source:
+                args += ["--source", source]
+            if only_in:
+                args += ["--only-in", only_in]
+            if deep:
                 args.append("--deep")
-            if kind in _MODEL_KINDS:
-                self._json(self.server.search_with_model(kind, query, args))
-            else:
-                self._json(run_cli(args))
+            self._json(
+                _reply(
+                    args,
+                    lambda: service.search(
+                        query,
+                        kind=kind,
+                        limit=limit,
+                        source=source or None,
+                        exts=[e for e in ext.split(",") if e] or None,
+                        only_in=only_in or None,
+                        deep=deep,
+                    ),
+                )
+            )
         elif url.path == "/api/get":
-            args = ["get", _first(params, "path"), "--json"]
-            if page_number := _first(params, "page"):
-                args += ["--page", page_number]
-            elif lines := _first(params, "lines"):
-                args += ["--lines", lines]
-            self._json(run_cli(args))
+            path = _first(params, "path")
+            args = ["get", path, "--json"]
+            page_number, lines = None, None
+            try:
+                if value := _first(params, "page"):
+                    args += ["--page", value]
+                    page_number = int(value)
+                elif value := _first(params, "lines"):
+                    args += ["--lines", value]
+                    start, _, end = value.partition("-")
+                    lines = (int(start), int(end or start))
+            except ValueError:
+                self._json({"error": "page and lines must be numbers"}, 400)
+                return
+            self._json(_reply(args, lambda: service.get(path, page=page_number, lines=lines)))
         elif url.path == "/api/status":
-            self._json(run_cli(["status", "--json"]))
+            self._json(_reply(["status", "--json"], service.status))
         else:
             self._json({"error": "not found"}, 404)
 
@@ -144,7 +162,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "invalid JSON"}, 400)
             return
         if self.path == "/api/index":
-            self._json(run_cli(["index", "--json"], timeout=_INDEX_TIMEOUT_SECONDS))
+            reply = _reply(["index", "--json"], self.server.service.index)
+            if self.server.watcher:
+                self.server.watcher.sync()
+            self._json(reply)
         elif self.path == "/api/open":
             path = Path(str(body.get("path", "")))
             if not path.is_absolute() or not path.exists():
@@ -171,46 +192,46 @@ class GuiServer(ThreadingHTTPServer):
     ):
         super().__init__(("127.0.0.1", port), Handler)
         self.config = config or load_config()
-        self.embedder = LazyModel(embedder_factory or (lambda: get_embedder(self.config)))
-        self.reranker = LazyModel(reranker_factory or (lambda: get_reranker(self.config)))
+        self.service = Service(self.config, embedder_factory, reranker_factory)
+        self.watcher = None
         self.token = secrets.token_urlsafe(24)
         actual = self.server_address[1]
+        self.port = actual
         self.allowed_hosts = {f"127.0.0.1:{actual}", f"localhost:{actual}"}
         self.url = f"http://127.0.0.1:{actual}/"
 
-    def search_with_model(self, kind: str, query: str, args: list[str]) -> dict:
-        """Answer in the shape of `run_cli`, using the embedding model this process keeps loaded."""
-        started = time.perf_counter()
-        limit = int(args[args.index("-n") + 1])
-        exts = [e for e in args[args.index("--ext") + 1].split(",") if e] if "--ext" in args else None
-        data, error = None, None
-        store = Store(self.config.db_path)
-        try:
-            extra = {}
-            if "--deep" in args:
-                extra = {"reranker": self.reranker.get(), "rerank_depth": self.config.rerank_depth}
-            data = _MODEL_KINDS[kind](store, self.embedder.get(), query, limit=limit, exts=exts, **extra)
-        except (ProviderUnavailable, NoVectors, ValueError) as e:
-            error = str(e)
-        finally:
-            store.close()
-        return {
-            "command": shlex.join(["qany"] + args),
-            "exit_code": 0 if error is None else 1,
-            "elapsed_ms": round((time.perf_counter() - started) * 1000),
-            "data": data,
-            "error": error,
-        }
 
-
-def serve(port: int = 8765, open_browser: bool = True) -> int:
+def serve(port: int = 8765, open_browser: bool = True, watch: bool = True) -> int:
     try:
         server = GuiServer(port)
     except OSError as e:
         print(f"qany: cannot listen on port {port}: {e}", file=sys.stderr)
         return 1
-    print(f"qany gui: {server.url}  (Ctrl+C to stop)", flush=True)
-    server.embedder.warm_up(lambda model: model.embed_query("warm up"))
+    print(f"qany: serving {server.url}  (Ctrl+C to stop)", flush=True)
+    server.service.warm_up()
+    if watch:
+        from ..watch import Watcher
+
+        def indexed(source: str, result: dict) -> None:
+            for report in result["reports"]:
+                changed = report["added"] + report["updated"] + report["removed"]
+                if changed:
+                    print(
+                        f"qany: {source}: +{report['added']} added, ~{report['updated']} updated, "
+                        f"-{report['removed']} removed",
+                        flush=True,
+                    )
+
+        server.watcher = Watcher(server.service, on_indexed=indexed)
+        server.watcher.start()
+        print("qany: watching the registered folders for changes", flush=True)
+    client.write_state(server.config, server.port, server.token)
+
+    def stop(signum, frame):
+        raise KeyboardInterrupt
+
+    # `kill` should clean up the same way Ctrl+C does.
+    signal.signal(signal.SIGTERM, stop)
     if open_browser:
         subprocess.run(["open", server.url], check=False)
     try:
@@ -218,5 +239,8 @@ def serve(port: int = 8765, open_browser: bool = True) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        client.clear_state(server.config)
+        if server.watcher:
+            server.watcher.stop()
         server.server_close()
     return 0

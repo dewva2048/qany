@@ -27,12 +27,16 @@ uv run qany get path/to/file.pdf --page 3  # 抽出済みテキストを表示
 uv run qany search 報告書 --kind name      # ファイル名・フォルダ名で検索(登録ディレクトリの中。中身を読めない形式も対象)
 uv run qany source add ~ --names-only      # 広い範囲を、名前だけ索引する(中身は読まない)
 uv run qany status                         # 索引の状態
-uv run qany gui                            # ブラウザで検索画面を開く(CLI を裏で呼んで結果を表示)
+uv run qany serve                          # 常駐させる: モデルを保持して検索を速くし、ファイルの変更を自動で索引に反映する
+uv run qany gui                            # serve と同じものを起動して、検索画面をブラウザで開く
 uv run qany mcp                            # MCP サーバーとして起動(stdio。AI エージェントから使う)
 uv run pytest                              # テスト
 ```
 
 索引は `~/.local/share/query_any/index.sqlite` に作られる。
+
+`qany serve`(または `qany gui`)を動かしているあいだは、`qany search --kind hybrid` や `--deep` がそのプロセスのモデルを使うので、1 回 0.3 秒ほどで返る(動かしていないと、毎回モデルを読み込んで数秒かかる)。
+文書を足したり書き換えたりすると、2 秒ほどで索引に反映される。
 
 意味検索は、埋め込みモデル(既定は `cl-nagoya/ruri-v3-30m`)をこの Mac の上で動かす。モデルは初回に Hugging Face から取得する。
 ファイルの中身を外部に送ることはない。

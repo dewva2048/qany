@@ -9,6 +9,7 @@ dependencies = [
     "mcp>=1.2",
     "pathspec>=0.12",
     "sqlite-vec>=0.1.6",
+    "watchdog>=4",
 ]
 
 [project.optional-dependencies]

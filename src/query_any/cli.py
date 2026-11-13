@@ -179,8 +179,28 @@ def cmd_search(args, store: Store, config) -> int:
         from .search import NoVectors, search_hybrid, search_semantic
 
         options = {"limit": args.limit, "source": args.source, "exts": exts}
+        reply = None
+        if not args.no_daemon:
+            from . import client
+
+            # A running daemon already has the models in memory; loading them here takes seconds.
+            reply = client.search(
+                config,
+                {
+                    "q": query,
+                    "kind": args.kind,
+                    "n": args.limit,
+                    "source": args.source,
+                    "ext": args.ext,
+                    "deep": "1" if args.deep else None,
+                },
+            )
         try:
-            if args.kind == "semantic":
+            if reply is not None:
+                if reply.get("data") is None:
+                    return _fail(reply.get("error") or "the daemon could not answer")
+                data = reply["data"]
+            elif args.kind == "semantic":
                 data = search_semantic(store, get_embedder(config), query, **options)
             else:
                 reranker = None
@@ -284,7 +304,14 @@ def cmd_gui(args, store: Store, config) -> int:
     from .gui.server import serve
 
     store.close()
-    return serve(port=args.port, open_browser=not args.no_open)
+    return serve(port=args.port, open_browser=not args.no_open, watch=not args.no_watch)
+
+
+def cmd_serve(args, store: Store, config) -> int:
+    from .gui.server import serve
+
+    store.close()
+    return serve(port=args.port, open_browser=False, watch=not args.no_watch)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -331,6 +358,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="hybrid search, then a reranking model reorders the top results (slower, more accurate)",
     )
+    p.add_argument(
+        "--no-daemon",
+        action="store_true",
+        help="load the models in this process even when `qany serve` is running",
+    )
     p.add_argument("-n", "--limit", type=int, default=10, help="max results (default 10)")
     p.add_argument("--source", help="only this source")
     p.add_argument("--ext", help="comma-separated extensions, e.g. pdf,md")
@@ -350,9 +382,19 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("mcp", help="run as an MCP server over stdio, for AI agents")
     p.set_defaults(func=cmd_mcp)
 
-    p = sub.add_parser("gui", help="open a local web page for trying searches")
+    p = sub.add_parser(
+        "serve",
+        help="run in the background of your work: keeps the models loaded for fast searches "
+        "and re-indexes folders when files change",
+    )
+    p.add_argument("--port", type=int, default=8765, help="port to listen on (default 8765; 0 picks a free one)")
+    p.add_argument("--no-watch", action="store_true", help="do not re-index when files change")
+    p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("gui", help="like serve, and open the search page in the browser")
     p.add_argument("--port", type=int, default=8765, help="port to listen on (default 8765; 0 picks a free one)")
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
+    p.add_argument("--no-watch", action="store_true", help="do not re-index when files change")
     p.set_defaults(func=cmd_gui)
     return parser
 

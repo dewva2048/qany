@@ -64,6 +64,8 @@ class LocalEmbedder:
             self._model = SentenceTransformer(model)
         self._model.max_seq_length = min(self._model.max_seq_length or max_tokens, max_tokens)
         self._batch_size = batch_size
+        # A daemon searches and indexes on different threads; the model runs one batch at a time.
+        self._lock = threading.Lock()
         self.name = model
         self.dimensions = len(self._model.encode([""])[0])
         self._query_prefix, self._document_prefix = next(
@@ -71,9 +73,10 @@ class LocalEmbedder:
         )
 
     def _encode(self, texts: list[str]) -> list[bytes]:
-        vectors = self._model.encode(
-            texts, batch_size=self._batch_size, normalize_embeddings=True, show_progress_bar=False
-        )
+        with self._lock:
+            vectors = self._model.encode(
+                texts, batch_size=self._batch_size, normalize_embeddings=True, show_progress_bar=False
+            )
         return [v.astype("<f4").tobytes() for v in vectors]
 
     def embed_documents(self, texts: list[str]) -> list[bytes]:
