@@ -14,7 +14,7 @@ CLI・Raycast 拡張・MCP サーバーから使えるようにすることを�
 
 ## 使い方(開発中)
 
-現在は、登録したディレクトリの全文検索・意味検索・ハイブリッド検索、PC 全体のファイル名検索、動作確認用の GUI まで動く。設計は [docs/design.md](docs/design.md) を参照。
+現在は、登録したディレクトリの全文検索・意味検索・ハイブリッド検索、PC 全体のファイル名検索、動作確認用の GUI、MCP サーバーまで動く。設計は [docs/design.md](docs/design.md) を参照。
 
 ```bash
 uv sync
@@ -26,6 +26,7 @@ uv run qany get path/to/file.pdf --page 3  # 抽出済みテキストを表示
 uv run qany search 報告書 --kind name      # ファイル名で PC 全体を検索(Spotlight を使う)
 uv run qany status                         # 索引の状態
 uv run qany gui                            # ブラウザで検索画面を開く(CLI を裏で呼んで結果を表示)
+uv run qany mcp                            # MCP サーバーとして起動(stdio。AI エージェントから使う)
 uv run pytest                              # テスト
 ```
 
@@ -34,14 +35,26 @@ uv run pytest                              # テスト
 意味検索は、埋め込みモデル(既定は `cl-nagoya/ruri-v3-30m`)をこの Mac の上で動かす。モデルは初回に Hugging Face から取得する。
 ファイルの中身を外部に送ることはない。
 
-## テスト用データセット
+## MCP サーバー
 
-公開ライセンスの文書 53 件(小説、設計書、仕様書、政府文書。txt / md / pdf / docx / pptx / xlsx / html / epub)を
-取得して、検索の品質を確かめられる。文書そのものはリポジトリに含めず、一覧だけを管理する。
+AI エージェントから、`search`(中身の検索。既定はハイブリッド)、`find_files`(ファイル名検索)、`get`(本文の取得)、`status` の 4 つのツールを使える。
+起動したままモデルを保持するので、2 回目以降の意味検索は 0.1 秒前後で返る。
 
 ```bash
-uv run python scripts/fetch_dataset.py   # datasets/manifest.toml の文書を datasets/corpus/ に取得(約 19MB)
-uv run python scripts/eval_queries.py    # datasets/queries.toml の正解付きクエリを実行し、種類別の的中率を表示
+claude mcp add qany -- uv run --project /path/to/query_any qany mcp   # Claude Code に登録する例
+```
+
+ほかのクライアントでは、コマンドに `uv`、引数に `run --project /path/to/query_any qany mcp` を指定する。
+
+## テスト用データセット
+
+公開ライセンスの文書 163 件(小説、設計書、仕様書、政府文書。txt / md / pdf / docx / pptx / xlsx / html / epub)を
+取得して、検索の品質を確かめられる。文書そのものはリポジトリに含めず、一覧だけを管理する。
+互いに似た文書を多く含み、一部はファイル名から中身が分からない名前にしてある。
+
+```bash
+uv run python scripts/fetch_dataset.py   # datasets/manifest.toml の文書を datasets/corpus/ に取得(約 43MB)
+uv run python scripts/eval_queries.py    # datasets/queries.toml の正解付きクエリ 174 件を実行し、種類別に 1 位の件数・上位 5 件の件数・MRR を表示
 uv run python scripts/eval_queries.py --kind hybrid   # ハイブリッド検索で評価(--kind semantic も可)
 ```
 
