@@ -171,3 +171,42 @@ def test_hybrid_counts_a_phrase_match_twice(indexed, embedder):
     top = data["results"][0]
     assert top["name"] == "http.txt"
     assert top["ranks"] == {"phrase": 1, "text": 1, "semantic": 1}
+
+
+class FakeReranker:
+    """Scores a passage by how often it contains the marker word."""
+
+    name = "fake-reranker"
+
+    def __init__(self, marker):
+        self.marker = marker
+        self.calls = []
+
+    def score(self, query, passages):
+        self.calls.append((query, passages))
+        return [float(p.count(self.marker)) for p in passages]
+
+
+def test_deep_mode_reorders_the_top_results(indexed, embedder):
+    plain = search_hybrid(indexed, embedder, "名前はまだ無い猫")
+    assert names(plain)[0] == "cat.md"
+    assert plain["reranker"] is None
+
+    reranker = FakeReranker("散歩")
+    data = search_hybrid(indexed, embedder, "名前はまだ無い猫", reranker=reranker, rerank_depth=2)
+
+    assert data["reranker"] == "fake-reranker"
+    query, passages = reranker.calls[0]
+    assert query == "名前はまだ無い猫"
+    assert len(passages) == 2
+    assert passages[0].startswith("cat.md / 猫\n") and "吾輩は猫である" in passages[0]
+    by_name = {r["name"]: r for r in data["results"]}
+    assert by_name["dog.md"]["ranks"]["rerank"] == 1
+    assert "rerank" not in data["results"][-1]["ranks"]
+    assert sorted(names(data)) == sorted(names(plain))
+
+
+def test_deep_mode_keeps_a_result_both_orders_agree_on(indexed, embedder):
+    data = search_hybrid(indexed, embedder, "名前はまだ無い猫", reranker=FakeReranker("吾輩"), rerank_depth=10)
+    assert names(data)[0] == "cat.md"
+    assert data["results"][0]["ranks"]["rerank"] == 1

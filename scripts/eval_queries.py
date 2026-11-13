@@ -32,6 +32,7 @@ SOURCE = "corpus"
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--kind", choices=["text", "semantic", "hybrid"], default="text")
+    parser.add_argument("--deep", action="store_true", help="hybrid search with reranking")
     parser.add_argument("--top", type=int, default=5, help="results considered per query (default 5)")
     parser.add_argument("--full", action="store_true", help="re-extract every file before evaluating")
     parser.add_argument("-v", "--verbose", action="store_true", help="also list the hits")
@@ -52,6 +53,8 @@ def main() -> int:
         f"{report.failed} failed ({report.elapsed_ms} ms)\n"
     )
 
+    if args.deep:
+        args.kind = "hybrid"
     embedder = None
     if args.kind != "text":
         from query_any.providers.embedding import get_embedder
@@ -59,12 +62,20 @@ def main() -> int:
         embedder = get_embedder(config)
         embedded = embed_pending(store, embedder)
         print(f"embeddings: {embedded.embedded} added with {embedded.model} ({embedded.elapsed_ms} ms)\n")
+    reranker = None
+    if args.deep:
+        from query_any.providers.rerank import get_reranker
+
+        reranker = get_reranker(config)
 
     def run(query: str) -> dict:
         if args.kind == "text":
             return search_text(store, query, limit=args.top)
-        search = search_semantic if args.kind == "semantic" else search_hybrid
-        return search(store, embedder, query, limit=args.top)
+        if args.kind == "semantic":
+            return search_semantic(store, embedder, query, limit=args.top)
+        return search_hybrid(
+            store, embedder, query, limit=args.top, reranker=reranker, rerank_depth=config.rerank_depth
+        )
 
     with QUERIES.open("rb") as f:
         queries = tomllib.load(f)["queries"]
@@ -74,8 +85,11 @@ def main() -> int:
     # group -> [hits at 1, hits in top N, sum of reciprocal ranks, count]
     totals: dict[str, list[float]] = defaultdict(lambda: [0, 0, 0.0, 0])
     lines: list[str] = []
+    times: list[float] = []
     for entry in queries:
-        results = run(entry["query"])["results"]
+        data = run(entry["query"])
+        times.append(data["elapsed_ms"])
+        results = data["results"]
         names = [r["name"] for r in results]
         rank = next(
             (i for i, name in enumerate(names, start=1) if any(e in name for e in entry["expect"])),
@@ -97,7 +111,8 @@ def main() -> int:
             lines.append(f"  {mark} [{entry['category']}] {entry['query']}\n         -> {got}")
     store.close()
 
-    print(f"{args.kind} search over {len(queries)} queries")
+    label = f"{args.kind} search" + (" with reranking" if args.deep else "")
+    print(f"{label} over {len(queries)} queries (median {sorted(times)[len(times) // 2]:.0f} ms per query)")
     print(f"  {'':14} {'1st':>8} {'top ' + str(args.top):>8} {'MRR':>6}")
     order = [g for g in totals if g not in ("total", "opaque names")] + ["opaque names", "total"]
     for group in order:

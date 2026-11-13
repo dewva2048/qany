@@ -1,73 +1,22 @@
-"""File-name search over the whole machine, backed by Spotlight (mdfind)."""
+"""File-name search over the registered sources, backed by the index's own name table."""
 
 from __future__ import annotations
 
 import os
 import re
-import subprocess
 import time
-import unicodedata
 from datetime import datetime
-from pathlib import Path
 
 from .search import _MARK_CLOSE, _MARK_OPEN, parse_terms
-
-# mdfind has no result limit, so reading stops after this many paths.
-_MAX_CANDIDATES = 2000
-_TIMEOUT_SECONDS = 10
-# Path components that are almost never what a person is looking for.
-_NOISE = re.compile(r"/(Library|node_modules|\.[^/]+|__pycache__)(/|$)")
+from .store import Store
 
 
-class NameSearchError(Exception):
-    pass
-
-
-def build_query(terms: list[str]) -> str:
-    def clause(term: str) -> str:
-        escaped = re.sub(r'(["\\*])', r"\\\1", term)
-        return f'kMDItemFSName == "*{escaped}*"cd'
-
-    return " && ".join(clause(t) for t in terms)
-
-
-def _run_mdfind(query: str, only_in: str | None) -> list[str]:
-    command = ["mdfind"]
-    if only_in:
-        command += ["-onlyin", only_in]
-    command.append(query)
-    try:
-        process = subprocess.Popen(
-            command,
-            # The MCP server speaks its protocol over stdin, which a child must not share.
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-        )
-    except FileNotFoundError:
-        raise NameSearchError("mdfind not found; file-name search needs macOS Spotlight") from None
-    paths: list[str] = []
-    deadline = time.monotonic() + _TIMEOUT_SECONDS
-    assert process.stdout is not None
-    for line in process.stdout:
-        paths.append(line.rstrip("\n"))
-        if len(paths) >= _MAX_CANDIDATES or time.monotonic() > deadline:
-            process.kill()
-            break
-    process.wait()
-    return paths
-
-
-def rank(paths: list[str], terms: list[str], include_noise: bool = False) -> list[tuple[float, str]]:
-    """Score paths by how well the file name matches; higher is better."""
+def rank(rows: list, terms: list[str]) -> list[tuple[float, object]]:
+    """Score entries by how well the name matches; higher is better."""
     lowered_terms = [t.lower() for t in terms]
-    home = str(Path.home())
     scored = []
-    for path in paths:
-        if not include_noise and _NOISE.search(path):
-            continue
-        name = unicodedata.normalize("NFC", os.path.basename(path)).lower()
+    for row in rows:
+        name = row["name"].lower()
         stem = name.rsplit(".", 1)[0]
         score = 0.0
         for term in lowered_terms:
@@ -77,10 +26,10 @@ def rank(paths: list[str], terms: list[str], include_noise: bool = False) -> lis
                 score += 2
             elif term in name:
                 score += 1
-        # Among equal matches prefer short names and files under the home directory.
-        score += 1 / (1 + len(name)) + (0.5 if path.startswith(home + "/") else 0)
-        scored.append((score, path))
-    scored.sort(key=lambda pair: (-pair[0], pair[1]))
+        # Among equal matches prefer short names.
+        score += 1 / (1 + len(name))
+        scored.append((score, row))
+    scored.sort(key=lambda pair: (-pair[0], pair[1]["path"]))
     return scored
 
 
@@ -90,39 +39,42 @@ def _mark(name: str, terms: list[str]) -> str:
 
 
 def search_names(
+    store: Store,
     query: str,
     *,
     limit: int = 10,
+    source: str | None = None,
     exts: list[str] | None = None,
     only_in: str | None = None,
-    include_noise: bool = False,
 ) -> dict:
+    """Find files and folders in the registered sources whose name contains every term."""
     started = time.perf_counter()
     terms = parse_terms(query)
     results = []
     if terms:
         wanted = {e.lower().lstrip(".") for e in exts} if exts else None
-        for score, path in rank(_run_mdfind(build_query(terms), only_in), terms, include_noise):
-            ext = os.path.splitext(path)[1].lstrip(".").lower()
+        seen: set[str] = set()
+        for score, row in rank(store.find_names(terms, source=source, only_in=only_in), terms):
+            path = row["path"]
+            is_dir = bool(row["is_dir"])
+            ext = "" if is_dir else os.path.splitext(path)[1].lstrip(".").lower()
             if wanted is not None and ext not in wanted:
                 continue
-            try:
-                stat = os.stat(path)
-            except OSError:
+            # A path can sit under two sources; and the index may be older than the disk.
+            if path in seen or not os.path.exists(path):
                 continue
-            name = unicodedata.normalize("NFC", os.path.basename(path))
-            is_dir = os.path.isdir(path)
+            seen.add(path)
             results.append(
                 {
                     "path": path,
-                    "name": name,
-                    "ext": "" if is_dir else ext,
-                    "source": None,
+                    "name": row["name"],
+                    "ext": ext,
+                    "source": row["source"],
                     "is_dir": is_dir,
-                    "size": stat.st_size,
-                    "modified": datetime.fromtimestamp(stat.st_mtime).astimezone().isoformat(timespec="seconds"),
+                    "size": row["size"],
+                    "modified": datetime.fromtimestamp(row["mtime"]).astimezone().isoformat(timespec="seconds"),
                     "score": round(score, 4),
-                    "match": {"page": None, "line": None, "heading": None, "snippet": _mark(name, terms)},
+                    "match": {"page": None, "line": None, "heading": None, "snippet": _mark(row["name"], terms)},
                 }
             )
             if len(results) >= limit:

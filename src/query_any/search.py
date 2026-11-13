@@ -287,10 +287,14 @@ def search_hybrid(
     limit: int = 10,
     source: str | None = None,
     exts: list[str] | None = None,
+    reranker=None,
+    rerank_depth: int = 10,
 ) -> dict:
     """Fuse full-text and semantic results with reciprocal rank fusion.
 
     The score is the fused value; `ranks` records where each ranking placed the file.
+    With a `reranker` (the deep mode), the top `rerank_depth` results are also scored
+    against the query by that model and reordered; see `_rerank`.
     """
     started = time.perf_counter()
     text = search_text(store, query, limit=_FUSION_DEPTH, source=source, exts=exts)["results"]
@@ -314,7 +318,10 @@ def search_hybrid(
             entry = fused.setdefault(result["path"], {**result, "score": 0.0, "ranks": {}})
             entry["score"] += weight / (_RRF_K + rank)
             entry["ranks"][kind] = rank
-    results = sorted(fused.values(), key=lambda r: -r["score"])[:limit]
+    results = sorted(fused.values(), key=lambda r: -r["score"])
+    if reranker is not None:
+        results = _rerank(store, reranker, query, results, rerank_depth)
+    results = results[:limit]
     for result in results:
         result["score"] = round(result["score"], 4)
 
@@ -322,9 +329,36 @@ def search_hybrid(
         "query": query,
         "kind": "hybrid",
         "model": embedder.name,
+        "reranker": reranker.name if reranker is not None else None,
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
         "results": results,
     }
+
+
+def _rerank(store: Store, reranker, query: str, results: list[dict], depth: int) -> list[dict]:
+    """Reorder the first `depth` results using a model that reads the query and the matched
+    passage together.
+
+    The new order fuses the position the model gives with the position the result already
+    had, which in evaluation was steadier than the model's order alone. Results beyond
+    `depth` keep their place. `score` stays the hybrid score; `ranks["rerank"]` records the
+    model's position.
+    """
+    head = results[:depth]
+    passages = []
+    for result in head:
+        match = result["match"]
+        chunk = store.chunk_at(result["path"], match["line"], match["page"])
+        context = result["name"] + (f" / {match['heading']}" if match["heading"] else "")
+        passages.append(f"{context}\n{chunk['text'] if chunk else match['snippet']}")
+    scores = reranker.score(query, passages)
+    by_model = sorted(range(len(head)), key=lambda i: -scores[i])
+    fused = [1 / (_RRF_K + position) for position in range(1, len(head) + 1)]
+    for position, index in enumerate(by_model, start=1):
+        head[index]["ranks"]["rerank"] = position
+        fused[index] += 1 / (_RRF_K + position)
+    order = sorted(range(len(head)), key=lambda i: -fused[i])
+    return [head[i] for i in order] + results[depth:]
 
 
 def get_text(

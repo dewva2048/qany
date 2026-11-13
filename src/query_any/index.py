@@ -4,13 +4,13 @@ import hashlib
 import time
 import unicodedata
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from .chunk import chunk_extraction
 from .config import Config
 from .extract import ExtractionError, extractor_for
-from .scan import iter_files
+from .scan import iter_entries
 from .store import Store
 
 _COMMIT_EVERY = 100
@@ -26,6 +26,7 @@ class IndexReport:
     failed: int = 0
     empty: int = 0
     too_large: int = 0
+    names: int = 0
     elapsed_ms: int = 0
 
     def to_dict(self) -> dict:
@@ -100,17 +101,35 @@ def index_source(
     known = store.file_paths(source["id"])
     seen: set[str] = set()
     pending = 0
+    names_only = source["mode"] == "names"
+    names: list[tuple[str, str, bool, int, float]] = []
+    scan_config = config
+    if names_only and root == Path.home():
+        # Application data: an enormous number of files nobody looks for by name.
+        scan_config = replace(config, excludes=[*config.excludes, "/Library/"])
 
-    for path in iter_files(root, config):
+    for path, entry in iter_entries(root, scan_config):
+        is_dir = entry.is_dir(follow_symlinks=False)
+        try:
+            stat = entry.stat(follow_symlinks=False)
+        except OSError:
+            continue
+        names.append(
+            (
+                unicodedata.normalize("NFC", entry.name),
+                str(path),
+                is_dir,
+                0 if is_dir else stat.st_size,
+                stat.st_mtime,
+            )
+        )
+        if is_dir or names_only:
+            continue
         ext = path.suffix.lstrip(".").lower()
         found = extractor_for(ext)
         if found is None:
             continue
         extractor_name, extract = found
-        try:
-            stat = path.stat()
-        except OSError:
-            continue
         if stat.st_size > config.max_file_bytes:
             report.too_large += 1
             continue
@@ -175,6 +194,8 @@ def index_source(
         store.delete_file(path)
         report.removed += 1
 
+    store.replace_names(source["id"], names)
+    report.names = len(names)
     store.commit()
     if report.updated or report.removed:
         store.compact()
@@ -190,7 +211,7 @@ def describe_index(store: Store, config: Config) -> dict:
         "db_path": str(config.db_path),
         "db_bytes": config.db_path.stat().st_size if config.db_path.exists() else 0,
         "sources": [
-            {"name": s["name"], "path": s["path"], "files": s["file_count"]}
+            {"name": s["name"], "path": s["path"], "mode": s["mode"], "files": s["file_count"]}
             for s in store.list_sources()
         ],
         **store.stats(),

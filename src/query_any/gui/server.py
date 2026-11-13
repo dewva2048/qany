@@ -1,7 +1,9 @@
 """Local web GUI that drives the qany CLI.
 
-The server holds no search logic: every request runs a `qany ... --json` subprocess
-and relays its output, so what the page shows is exactly what the CLI returns.
+The server holds no search logic of its own. Most requests run a `qany ... --json`
+subprocess and relay its output, so what the page shows is exactly what the CLI returns.
+Semantic and hybrid searches call the same search functions in this process instead,
+because a subprocess would load the embedding model again for every query.
 """
 
 from __future__ import annotations
@@ -17,12 +19,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from ..config import Config, load_config
+from ..providers.embedding import LazyModel, ProviderUnavailable, get_embedder
+from ..providers.rerank import get_reranker
+from ..search import NoVectors, search_hybrid, search_semantic
+from ..store import Store
+
 _PAGE = Path(__file__).with_name("index.html")
 _CLI = [sys.executable, "-m", "query_any.cli"]
 _TOKEN_HEADER = "X-Qany-Token"
 _INDEX_TIMEOUT_SECONDS = 3600
 _TIMEOUT_SECONDS = 60
 _KINDS = {"text", "name", "semantic", "hybrid"}
+_MODEL_KINDS = {"semantic": search_semantic, "hybrid": search_hybrid}
 
 
 def run_cli(args: list[str], timeout: int = _TIMEOUT_SECONDS) -> dict:
@@ -63,8 +72,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            # The page cancels a search when the query changes; nobody is waiting for this reply.
+            self.close_connection = True
 
     def _json(self, payload: dict, status: int = 200) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -103,7 +116,12 @@ class Handler(BaseHTTPRequestHandler):
             args = ["search", query, "--kind", kind, "--json", "-n", _first(params, "n") or "20"]
             if ext := _first(params, "ext"):
                 args += ["--ext", ext]
-            self._json(run_cli(args))
+            if kind == "hybrid" and _first(params, "deep") == "1":
+                args.append("--deep")
+            if kind in _MODEL_KINDS:
+                self._json(self.server.search_with_model(kind, query, args))
+            else:
+                self._json(run_cli(args))
         elif url.path == "/api/get":
             args = ["get", _first(params, "path"), "--json"]
             if page_number := _first(params, "page"):
@@ -148,12 +166,41 @@ class GuiServer(ThreadingHTTPServer):
         self.server_name = "127.0.0.1"
         self.server_port = self.server_address[1]
 
-    def __init__(self, port: int):
+    def __init__(
+        self, port: int, config: Config | None = None, embedder_factory=None, reranker_factory=None
+    ):
         super().__init__(("127.0.0.1", port), Handler)
+        self.config = config or load_config()
+        self.embedder = LazyModel(embedder_factory or (lambda: get_embedder(self.config)))
+        self.reranker = LazyModel(reranker_factory or (lambda: get_reranker(self.config)))
         self.token = secrets.token_urlsafe(24)
         actual = self.server_address[1]
         self.allowed_hosts = {f"127.0.0.1:{actual}", f"localhost:{actual}"}
         self.url = f"http://127.0.0.1:{actual}/"
+
+    def search_with_model(self, kind: str, query: str, args: list[str]) -> dict:
+        """Answer in the shape of `run_cli`, using the embedding model this process keeps loaded."""
+        started = time.perf_counter()
+        limit = int(args[args.index("-n") + 1])
+        exts = [e for e in args[args.index("--ext") + 1].split(",") if e] if "--ext" in args else None
+        data, error = None, None
+        store = Store(self.config.db_path)
+        try:
+            extra = {}
+            if "--deep" in args:
+                extra = {"reranker": self.reranker.get(), "rerank_depth": self.config.rerank_depth}
+            data = _MODEL_KINDS[kind](store, self.embedder.get(), query, limit=limit, exts=exts, **extra)
+        except (ProviderUnavailable, NoVectors, ValueError) as e:
+            error = str(e)
+        finally:
+            store.close()
+        return {
+            "command": shlex.join(["qany"] + args),
+            "exit_code": 0 if error is None else 1,
+            "elapsed_ms": round((time.perf_counter() - started) * 1000),
+            "data": data,
+            "error": error,
+        }
 
 
 def serve(port: int = 8765, open_browser: bool = True) -> int:
@@ -163,6 +210,7 @@ def serve(port: int = 8765, open_browser: bool = True) -> int:
         print(f"qany: cannot listen on port {port}: {e}", file=sys.stderr)
         return 1
     print(f"qany gui: {server.url}  (Ctrl+C to stop)", flush=True)
+    server.embedder.warm_up(lambda model: model.embed_query("warm up"))
     if open_browser:
         subprocess.run(["open", server.url], check=False)
     try:

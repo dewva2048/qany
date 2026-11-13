@@ -33,6 +33,13 @@ class Config:
     embedding_model: str = "cl-nagoya/ruri-v3-30m"
     embedding_max_tokens: int = 1024
     embedding_batch: int = 16
+    # Reranking for the deep search mode. "none" turns it off.
+    rerank_provider: str = "auto"
+    rerank_model: str = "cl-nagoya/ruri-v3-reranker-310m"
+    rerank_max_tokens: int = 512
+    rerank_batch: int = 8
+    # How many of the top results the deep mode rescores.
+    rerank_depth: int = 10
 
 
 def default_config_path() -> Path:
@@ -55,6 +62,7 @@ def load_config(path: Path | None = None) -> Config:
     index = data.get("index", {})
     chunk = data.get("chunk", {})
     embedding = data.get("embedding", {})
+    rerank = data.get("rerank", {})
     db_path = Path(os.environ.get("QANY_DB") or data.get("db_path") or default_db_path())
     config = Config(db_path=db_path.expanduser())
     if "excludes" in index:
@@ -68,4 +76,9 @@ def load_config(path: Path | None = None) -> Config:
     config.embedding_model = str(embedding.get("model", config.embedding_model))
     config.embedding_max_tokens = int(embedding.get("max_tokens", config.embedding_max_tokens))
     config.embedding_batch = int(embedding.get("batch", config.embedding_batch))
+    config.rerank_provider = str(rerank.get("provider", config.rerank_provider))
+    config.rerank_model = str(rerank.get("model", config.rerank_model))
+    config.rerank_max_tokens = int(rerank.get("max_tokens", config.rerank_max_tokens))
+    config.rerank_batch = int(rerank.get("batch", config.rerank_batch))
+    config.rerank_depth = int(rerank.get("depth", config.rerank_depth))
     return config

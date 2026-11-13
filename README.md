@@ -14,7 +14,7 @@ CLI・Raycast 拡張・MCP サーバーから使えるようにすることを�
 
 ## 使い方(開発中)
 
-現在は、登録したディレクトリの全文検索・意味検索・ハイブリッド検索、PC 全体のファイル名検索、動作確認用の GUI、MCP サーバーまで動く。設計は [docs/design.md](docs/design.md) を参照。
+現在は、登録したディレクトリの全文検索・意味検索・ハイブリッド検索・ファイル名検索、動作確認用の GUI、MCP サーバーまで動く。検索の対象は登録したディレクトリだけで、OS の検索機能には頼らない。設計は [docs/design.md](docs/design.md) を参照。
 
 ```bash
 uv sync
@@ -22,8 +22,10 @@ uv run qany source add ~/Documents/notes   # 中身を索引するディレク�
 uv run qany index                          # 索引を作成・更新(変更があったファイルだけ処理。埋め込みも計算する)
 uv run qany search 契約 更新               # 語の一致で検索(--json、--ext pdf,md、-n 件数)
 uv run qany search 猫の目線で書かれた小説 --kind hybrid   # 意味の近さも使って検索(--kind semantic で意味のみ)
+uv run qany search 似た文書が多い中から正確に探したい質問 --deep   # 深いモード: ハイブリッド検索の上位を、再ランキング用のモデルで並べ直す(1 回に 1 秒以上余計にかかる)
 uv run qany get path/to/file.pdf --page 3  # 抽出済みテキストを表示
-uv run qany search 報告書 --kind name      # ファイル名で PC 全体を検索(Spotlight を使う)
+uv run qany search 報告書 --kind name      # ファイル名・フォルダ名で検索(登録ディレクトリの中。中身を読めない形式も対象)
+uv run qany source add ~ --names-only      # 広い範囲を、名前だけ索引する(中身は読まない)
 uv run qany status                         # 索引の状態
 uv run qany gui                            # ブラウザで検索画面を開く(CLI を裏で呼んで結果を表示)
 uv run qany mcp                            # MCP サーバーとして起動(stdio。AI エージェントから使う)
@@ -34,6 +36,7 @@ uv run pytest                              # テスト
 
 意味検索は、埋め込みモデル(既定は `cl-nagoya/ruri-v3-30m`)をこの Mac の上で動かす。モデルは初回に Hugging Face から取得する。
 ファイルの中身を外部に送ることはない。
+深いモードは、再ランキング用のモデル(既定は `cl-nagoya/ruri-v3-reranker-310m`、約 1.2GB)を同じくこの Mac の上で動かす。
 
 ## MCP サーバー
 
@@ -45,6 +48,18 @@ claude mcp add qany -- uv run --project /path/to/query_any qany mcp   # Claude C
 ```
 
 ほかのクライアントでは、コマンドに `uv`、引数に `run --project /path/to/query_any qany mcp` を指定する。
+
+このリポジトリを Claude Code で開いた場合は、`.mcp.json` によって `qany` サーバーが使える(初回に許可を求められる)。
+
+### 手元の文書で試す
+
+`documents/` は git 管理外のフォルダで、自分の文書を置いて試すために使う。
+
+```bash
+mkdir -p documents                               # 試したい文書をここに置く
+uv run qany source add documents --name documents   # 初回だけ
+uv run qany index                                # 文書を足したり変えたりしたら実行する
+```
 
 ## テスト用データセット
 

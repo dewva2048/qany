@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
+from collections.abc import Callable
 from typing import Protocol
 
 from ..config import Config
@@ -19,7 +21,11 @@ _PREFIXES = {
 }
 
 
-class EmbeddingUnavailable(Exception):
+class ProviderUnavailable(Exception):
+    """A model the search needs cannot be used; the message says why."""
+
+
+class EmbeddingUnavailable(ProviderUnavailable):
     pass
 
 
@@ -87,3 +93,37 @@ def get_embedder(config: Config) -> Embedder:
         os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
         return LocalEmbedder(config.embedding_model, config.embedding_max_tokens, config.embedding_batch)
     raise EmbeddingUnavailable(f"unknown embedding provider: {provider}")
+
+
+class LazyModel:
+    """Loads a model on first use and keeps it for the life of the process."""
+
+    def __init__(self, factory: Callable[[], object]):
+        self._factory = factory
+        self._lock = threading.Lock()
+        self._model = None
+        self._error: ProviderUnavailable | None = None
+
+    def get(self):
+        with self._lock:
+            if self._error is not None:
+                raise self._error
+            if self._model is None:
+                try:
+                    self._model = self._factory()
+                except ProviderUnavailable as e:
+                    self._error = e
+                    raise
+            return self._model
+
+    def warm_up(self, use: Callable[[object], object]) -> None:
+        """Load the model in the background and run it once through `use`."""
+
+        def load() -> None:
+            try:
+                use(self.get())
+            except Exception:
+                # The search that needs the model reports the reason.
+                pass
+
+        threading.Thread(target=load, name="qany-model-warm-up", daemon=True).start()

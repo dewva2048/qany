@@ -19,10 +19,11 @@ def _ignored(path: Path, is_dir: bool, specs: _Specs) -> bool:
     return False
 
 
-def iter_files(root: Path, config: Config) -> Iterator[Path]:
-    """Yield regular files under `root`, honoring excludes and .gitignore files."""
+def iter_entries(root: Path, config: Config) -> Iterator[tuple[Path, os.DirEntry]]:
+    """Yield the directories and regular files under `root`, honoring excludes and
+    .gitignore files. A directory comes before its contents."""
 
-    def visit(directory: Path, specs: _Specs) -> Iterator[Path]:
+    def visit(directory: Path, specs: _Specs) -> Iterator[tuple[Path, os.DirEntry]]:
         if config.respect_gitignore:
             gitignore = directory / ".gitignore"
             if gitignore.is_file():
@@ -45,8 +46,16 @@ def iter_files(root: Path, config: Config) -> Iterator[Path]:
             if _ignored(path, is_dir, specs):
                 continue
             if is_dir:
+                yield path, entry
                 yield from visit(path, specs)
             elif entry.is_file(follow_symlinks=False):
-                yield path
+                yield path, entry
 
     yield from visit(root, [(root, PathSpec.from_lines("gitignore", config.excludes))])
+
+
+def iter_files(root: Path, config: Config) -> Iterator[Path]:
+    """Yield regular files under `root`, honoring excludes and .gitignore files."""
+    for path, entry in iter_entries(root, config):
+        if not entry.is_dir(follow_symlinks=False):
+            yield path

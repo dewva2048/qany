@@ -46,12 +46,13 @@ def cmd_source_add(args, store: Store, config) -> int:
     if not path.is_dir():
         return _fail(f"not a directory: {path}")
     name = args.name or path.name
+    mode = "names" if args.names_only else "content"
     try:
-        store.add_source(name, str(path))
+        store.add_source(name, str(path), mode)
     except sqlite3.IntegrityError:
         return _fail(f"source name or path already registered: {name} ({path}); use --name to rename")
     if args.json:
-        _print_json({"name": name, "path": str(path)})
+        _print_json({"name": name, "path": str(path), "mode": mode})
     else:
         print(f"added source '{name}': {path}\nrun `qany index` to index it")
     return 0
@@ -59,7 +60,7 @@ def cmd_source_add(args, store: Store, config) -> int:
 
 def cmd_source_list(args, store: Store, config) -> int:
     sources = [
-        {"name": s["name"], "path": s["path"], "files": s["file_count"]}
+        {"name": s["name"], "path": s["path"], "mode": s["mode"], "files": s["file_count"]}
         for s in store.list_sources()
     ]
     if args.json:
@@ -68,8 +69,12 @@ def cmd_source_list(args, store: Store, config) -> int:
         print("no sources registered; add one with `qany source add <dir>`")
     else:
         for s in sources:
-            print(f"{s['name']}\t{s['files']} files\t{_short_path(s['path'])}")
+            print(f"{s['name']}\t{_source_summary(s)}\t{_short_path(s['path'])}")
     return 0
+
+
+def _source_summary(source: dict) -> str:
+    return "names only" if source["mode"] == "names" else f"{source['files']} files"
 
 
 def cmd_source_remove(args, store: Store, config) -> int:
@@ -114,7 +119,7 @@ def cmd_index(args, store: Store, config) -> int:
                 f"{report.source}: +{report.added} added, ~{report.updated} updated, "
                 f"-{report.removed} removed, {report.unchanged} unchanged, "
                 f"{report.failed} failed, {report.empty} empty, "
-                f"{report.too_large} too large ({report.elapsed_ms} ms)"
+                f"{report.too_large} too large; {report.names} names ({report.elapsed_ms} ms)"
             )
     embedding = None
     if not args.no_embed and config.embedding_provider != "none":
@@ -155,29 +160,43 @@ def _embed(store: Store, config, show_progress: bool, quiet: bool) -> dict | Non
 def cmd_search(args, store: Store, config) -> int:
     exts = [e for e in (args.ext or "").split(",") if e] or None
     query = " ".join(args.query)
+    if args.deep and args.kind not in (None, "hybrid"):
+        return _fail("--deep reranks hybrid results; use it with --kind hybrid")
+    args.kind = args.kind or ("hybrid" if args.deep else "text")
     if args.kind == "name":
-        from .names import NameSearchError, search_names
+        from .names import search_names
 
-        try:
-            data = search_names(
-                query, limit=args.limit, exts=exts, only_in=args.only_in, include_noise=args.all
-            )
-        except NameSearchError as e:
-            return _fail(str(e))
+        only_in = str(Path(args.only_in).expanduser().resolve()) if args.only_in else None
+        data = search_names(
+            store, query, limit=args.limit, source=args.source, exts=exts, only_in=only_in
+        )
     elif args.kind == "text":
         from .search import search_text
 
         data = search_text(store, query, limit=args.limit, source=args.source, exts=exts)
     else:
-        from .providers.embedding import EmbeddingUnavailable, get_embedder
+        from .providers.embedding import ProviderUnavailable, get_embedder
         from .search import NoVectors, search_hybrid, search_semantic
 
-        run = search_semantic if args.kind == "semantic" else search_hybrid
+        options = {"limit": args.limit, "source": args.source, "exts": exts}
         try:
-            data = run(
-                store, get_embedder(config), query, limit=args.limit, source=args.source, exts=exts
-            )
-        except (EmbeddingUnavailable, NoVectors) as e:
+            if args.kind == "semantic":
+                data = search_semantic(store, get_embedder(config), query, **options)
+            else:
+                reranker = None
+                if args.deep:
+                    from .providers.rerank import get_reranker
+
+                    reranker = get_reranker(config)
+                data = search_hybrid(
+                    store,
+                    get_embedder(config),
+                    query,
+                    reranker=reranker,
+                    rerank_depth=config.rerank_depth,
+                    **options,
+                )
+        except (ProviderUnavailable, NoVectors) as e:
             return _fail(str(e))
     if args.json:
         _print_json(data)
@@ -236,10 +255,11 @@ def cmd_status(args, store: Store, config) -> int:
     print(f"index: {_short_path(data['db_path'])} ({_human_size(data['db_bytes'])})")
     print(f"sources: {len(data['sources'])}")
     for s in data["sources"]:
-        print(f"  {s['name']}\t{s['files']} files\t{_short_path(s['path'])}")
+        print(f"  {s['name']}\t{_source_summary(s)}\t{_short_path(s['path'])}")
     statuses = ", ".join(f"{n} {status}" for status, n in data["files_by_status"].items()) or "0"
     print(f"files: {statuses}")
     print(f"chunks: {data['chunks']}")
+    print(f"names: {data['names']}")
     embedding = data["embedding"]
     if embedding["model"]:
         print(f"embeddings: {embedding['embedded']} chunks, {embedding['pending']} pending ({embedding['model']})")
@@ -280,6 +300,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = source_sub.add_parser("add", parents=[common], help="register a directory")
     p.add_argument("dir")
     p.add_argument("--name", help="source name (default: directory name)")
+    p.add_argument(
+        "--names-only",
+        action="store_true",
+        help="index file and folder names only, not contents (for wide areas such as the home directory)",
+    )
     p.set_defaults(func=cmd_source_add)
     p = source_sub.add_parser("list", parents=[common], help="list registered directories")
     p.set_defaults(func=cmd_source_list)
@@ -298,15 +323,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--kind",
         choices=["text", "semantic", "hybrid", "name"],
-        default="text",
         help="text: exact words in indexed sources (default); semantic: by meaning; "
-        "hybrid: text and semantic fused; name: file names on the whole machine",
+        "hybrid: text and semantic fused; name: file and folder names in indexed sources",
+    )
+    p.add_argument(
+        "--deep",
+        action="store_true",
+        help="hybrid search, then a reranking model reorders the top results (slower, more accurate)",
     )
     p.add_argument("-n", "--limit", type=int, default=10, help="max results (default 10)")
-    p.add_argument("--source", help="only this source (text search)")
+    p.add_argument("--source", help="only this source")
     p.add_argument("--ext", help="comma-separated extensions, e.g. pdf,md")
     p.add_argument("--only-in", metavar="DIR", help="only under this directory (name search)")
-    p.add_argument("--all", action="store_true", help="include Library, hidden and dependency folders (name search)")
     p.set_defaults(func=cmd_search)
 
     p = sub.add_parser("get", parents=[common], help="print the extracted text of a file")

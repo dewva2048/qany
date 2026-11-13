@@ -5,7 +5,6 @@ The process stays alive between calls, so the embedding model is loaded once.
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -16,17 +15,18 @@ from mcp.server.mcpserver.exceptions import ToolError
 from . import __version__
 from .config import Config
 from .index import describe_index
-from .names import NameSearchError, search_names
-from .providers.embedding import EmbeddingUnavailable, get_embedder
+from .names import search_names
+from .providers.embedding import EmbeddingUnavailable, LazyModel, get_embedder
+from .providers.rerank import RerankUnavailable, get_reranker
 from .search import NoVectors, get_text, search_hybrid, search_semantic, search_text
 from .store import Store
 
 _INSTRUCTIONS = """\
-Searches files on the user's computer.
+Searches files on the user's computer, limited to the folders the user registered for
+indexing; `status` lists those folders.
 
-- `search` looks inside documents (text, Markdown, PDF, Office, HTML, ...) but only in the
-  folders the user registered for indexing; `status` lists those folders.
-- `find_files` matches file and folder names across the whole computer, indexed or not.
+- `search` looks inside documents (text, Markdown, PDF, Office, HTML, ...).
+- `find_files` matches file and folder names, including formats `search` cannot read.
 - `get` returns the extracted text of a file that `search` found. Search results carry the
   page or line of the best match, which `get` accepts to read just that part.
 
@@ -37,46 +37,17 @@ _MAX_LIMIT = 50
 _DEFAULT_GET_CHARS = 20_000
 
 
-class _LazyEmbedder:
-    """Loads the embedding model on first use and keeps it for the life of the process."""
-
-    def __init__(self, factory: Callable[[], object]):
-        self._factory = factory
-        self._lock = threading.Lock()
-        self._embedder = None
-        self._error: EmbeddingUnavailable | None = None
-
-    def get(self):
-        with self._lock:
-            if self._error is not None:
-                raise self._error
-            if self._embedder is None:
-                try:
-                    self._embedder = self._factory()
-                except EmbeddingUnavailable as e:
-                    self._error = e
-                    raise
-            return self._embedder
-
-    def warm_up(self) -> None:
-        def load() -> None:
-            try:
-                self.get().embed_query("warm up")
-            except Exception:
-                # The search that needs the model reports the reason.
-                pass
-
-        threading.Thread(target=load, name="qany-embedder-warm-up", daemon=True).start()
-
-
 def _limit(value: int) -> int:
     return max(1, min(value, _MAX_LIMIT))
 
 
 def build_server(
-    config: Config, embedder_factory: Callable[[], object] | None = None
-) -> tuple[MCPServer, _LazyEmbedder]:
-    embedder = _LazyEmbedder(embedder_factory or (lambda: get_embedder(config)))
+    config: Config,
+    embedder_factory: Callable[[], object] | None = None,
+    reranker_factory: Callable[[], object] | None = None,
+) -> tuple[MCPServer, LazyModel]:
+    embedder = LazyModel(embedder_factory or (lambda: get_embedder(config)))
+    reranker = LazyModel(reranker_factory or (lambda: get_reranker(config)))
     server = MCPServer("query_any", instructions=_INSTRUCTIONS, version=__version__, log_level="WARNING")
 
     def open_store() -> Store:
@@ -90,6 +61,7 @@ def build_server(
         limit: int = 10,
         source: str | None = None,
         extensions: list[str] | None = None,
+        deep: bool = False,
     ) -> dict[str, Any]:
         """Search the contents of indexed files. Returns one result per file, best first,
         with the path, a snippet, and the page or line of the best match.
@@ -101,18 +73,40 @@ def build_server(
         limit: number of results, 1 to 50.
         source: restrict to one indexed folder, by the name `status` shows.
         extensions: restrict to file types, e.g. ["pdf", "md"].
+        deep: with kind "hybrid", also have a reranking model read the query against the
+          top results and reorder them. More accurate when many documents are alike, but
+          takes about a second longer (more on the first use, while the model loads).
         """
         store = open_store()
         try:
             options = {"limit": _limit(limit), "source": source, "exts": extensions or None}
             if kind == "text":
                 return search_text(store, query, **options)
-            run = search_semantic if kind == "semantic" else search_hybrid
-            try:
-                return run(store, embedder.get(), query, **options)
-            except (EmbeddingUnavailable, NoVectors) as e:
-                if kind == "semantic":
+            if kind == "semantic":
+                try:
+                    return search_semantic(store, embedder.get(), query, **options)
+                except (EmbeddingUnavailable, NoVectors) as e:
                     raise ToolError(f"semantic search is unavailable: {e}") from None
+            note = None
+            model = None
+            if deep:
+                try:
+                    model = reranker.get()
+                except RerankUnavailable as e:
+                    note = f"reranking is unavailable, so the results are not reordered: {e}"
+            try:
+                data = search_hybrid(
+                    store,
+                    embedder.get(),
+                    query,
+                    reranker=model,
+                    rerank_depth=config.rerank_depth,
+                    **options,
+                )
+                if note:
+                    data["note"] = note
+                return data
+            except (EmbeddingUnavailable, NoVectors) as e:
                 data = search_text(store, query, **options)
                 data["note"] = f"semantic search is unavailable, so these are text matches only: {e}"
                 return data
@@ -123,21 +117,27 @@ def build_server(
     def find_files(
         query: str,
         limit: int = 20,
+        source: str | None = None,
         extensions: list[str] | None = None,
         directory: str | None = None,
     ) -> dict[str, Any]:
-        """Find files and folders by name anywhere on the computer (not only indexed folders).
-        Every space-separated word must appear in the name; case is ignored.
+        """Find files and folders by name in the indexed folders. Every space-separated
+        word must appear in the name; case is ignored. Files of any type are found, not
+        only those whose contents `search` can read.
 
         limit: number of results, 1 to 50.
+        source: restrict to one indexed folder, by the name `status` shows.
         extensions: restrict to file types, e.g. ["pdf", "md"].
         directory: only look under this folder.
         """
-        only_in = str(Path(directory).expanduser()) if directory else None
+        only_in = str(Path(directory).expanduser().resolve()) if directory else None
+        store = open_store()
         try:
-            return search_names(query, limit=_limit(limit), exts=extensions or None, only_in=only_in)
-        except NameSearchError as e:
-            raise ToolError(str(e)) from None
+            return search_names(
+                store, query, limit=_limit(limit), source=source, exts=extensions or None, only_in=only_in
+            )
+        finally:
+            store.close()
 
     @server.tool()
     def get(
@@ -198,5 +198,5 @@ def build_server(
 
 def serve(config: Config) -> None:
     server, embedder = build_server(config)
-    embedder.warm_up()
+    embedder.warm_up(lambda model: model.embed_query("warm up"))
     server.run("stdio")

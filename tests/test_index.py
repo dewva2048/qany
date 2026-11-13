@@ -71,7 +71,7 @@ def test_removing_source_drops_its_index(docs, store, reindex):
     (docs / "a.md").write_text("content", encoding="utf-8")
     reindex()
     assert store.remove_source("docs")
-    assert store.stats() == {"files_by_status": {}, "files_by_ext": {}, "chunks": 0}
+    assert store.stats() == {"files_by_status": {}, "files_by_ext": {}, "chunks": 0, "names": 0}
     assert store.db.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0] == 0
 
 

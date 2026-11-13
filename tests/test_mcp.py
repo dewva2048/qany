@@ -5,7 +5,8 @@ from mcp import Client
 from query_any.index import embed_pending
 from query_any.mcp_server import build_server
 from query_any.providers.embedding import EmbeddingUnavailable
-from test_semantic import FakeEmbedder
+from query_any.providers.rerank import RerankUnavailable
+from test_semantic import FakeEmbedder, FakeReranker
 
 
 @pytest.fixture
@@ -17,9 +18,9 @@ def corpus(docs, store, reindex):
     return docs
 
 
-def call(config, tool, arguments=None, embedder_factory=FakeEmbedder):
+def call(config, tool, arguments=None, embedder_factory=FakeEmbedder, reranker_factory=None):
     """Call one tool through the MCP protocol, in-process. Returns (is_error, payload)."""
-    server, _ = build_server(config, embedder_factory)
+    server, _ = build_server(config, embedder_factory, reranker_factory)
 
     async def run():
         async with Client(server) as client:
@@ -142,3 +143,31 @@ def test_status_lists_sources(config, corpus):
     assert [s["name"] for s in data["sources"]] == ["docs"]
     assert data["sources"][0]["files"] == 3
     assert data["embedding"]["pending"] > 0
+
+
+def test_find_files_stays_inside_the_sources(config, corpus, tmp_path):
+    (tmp_path / "long-outside.txt").write_text("x", encoding="utf-8")
+    is_error, data = call(config, "find_files", {"query": "long"})
+    assert not is_error
+    assert names(data) == ["long.txt"]
+    _, data = call(config, "find_files", {"query": "long", "directory": str(tmp_path / "nowhere")})
+    assert names(data) == []
+
+
+def test_deep_search_reranks_and_falls_back_without_a_model(config, corpus, store):
+    embed_pending(store, FakeEmbedder())
+    arguments = {"query": "吾輩は猫である", "deep": True}
+
+    is_error, data = call(config, "search", arguments, reranker_factory=lambda: FakeReranker("吾輩"))
+    assert not is_error
+    assert data["reranker"] == "fake-reranker"
+    assert data["results"][0]["ranks"]["rerank"] == 1
+
+    def unavailable():
+        raise RerankUnavailable("no reranker installed")
+
+    is_error, data = call(config, "search", arguments, reranker_factory=unavailable)
+    assert not is_error
+    assert data["reranker"] is None
+    assert names(data)[0] == "cat.md"
+    assert "no reranker installed" in data["note"]

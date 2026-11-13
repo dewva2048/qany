@@ -35,6 +35,12 @@ CREATE TABLE IF NOT EXISTS sources (
     path TEXT NOT NULL UNIQUE,
     added_at REAL NOT NULL
 );
+-- Names of every file and folder under the sources, including formats whose contents
+-- cannot be read. Everything lives in the full-text table; only `name` is searchable.
+CREATE VIRTUAL TABLE IF NOT EXISTS names USING fts5(
+    name, path UNINDEXED, source_id UNINDEXED, is_dir UNINDEXED, size UNINDEXED, mtime UNINDEXED,
+    tokenize='trigram'
+);
 CREATE TABLE IF NOT EXISTS files (
     id INTEGER PRIMARY KEY,
     source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
@@ -88,6 +94,9 @@ class Store:
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)
+        if "mode" not in {r["name"] for r in self.db.execute("PRAGMA table_info(sources)")}:
+            # "content": file contents and names are indexed; "names": names only.
+            self.db.execute("ALTER TABLE sources ADD COLUMN mode TEXT NOT NULL DEFAULT 'content'")
         self.db.execute(
             "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)",
             (SCHEMA_VERSION,),
@@ -102,14 +111,18 @@ class Store:
 
     # sources
 
-    def add_source(self, name: str, path: str) -> None:
+    def add_source(self, name: str, path: str, mode: str = "content") -> None:
         self.db.execute(
-            "INSERT INTO sources(name, path, added_at) VALUES (?, ?, ?)",
-            (name, path, time.time()),
+            "INSERT INTO sources(name, path, added_at, mode) VALUES (?, ?, ?, ?)",
+            (name, path, time.time(), mode),
         )
         self.db.commit()
 
     def remove_source(self, name_or_path: str) -> bool:
+        self.db.execute(
+            "DELETE FROM names WHERE source_id IN (SELECT id FROM sources WHERE name = ? OR path = ?)",
+            (name_or_path, name_or_path),
+        )
         cur = self.db.execute(
             "DELETE FROM sources WHERE name = ? OR path = ?", (name_or_path, name_or_path)
         )
@@ -122,6 +135,53 @@ class Store:
                FROM sources s LEFT JOIN files f ON f.source_id = s.id
                GROUP BY s.id ORDER BY s.name"""
         ).fetchall()
+
+    # names
+
+    def replace_names(self, source_id: int, rows: list[tuple[str, str, bool, int, float]]) -> None:
+        """Replace a source's name index with `rows` of (name, path, is_dir, size, mtime)."""
+        self.db.execute("DELETE FROM names WHERE source_id = ?", (source_id,))
+        self.db.executemany(
+            "INSERT INTO names(name, path, source_id, is_dir, size, mtime) VALUES (?, ?, ?, ?, ?, ?)",
+            ((name, path, source_id, int(is_dir), size, mtime) for name, path, is_dir, size, mtime in rows),
+        )
+
+    def find_names(
+        self,
+        terms: list[str],
+        *,
+        source: str | None = None,
+        only_in: str | None = None,
+        limit: int = 5000,
+    ) -> list[sqlite3.Row]:
+        """Entries whose name contains every term, ignoring case. Unordered."""
+        where, params = [], []
+        # The trigram index answers terms of three characters or more; shorter ones are
+        # checked against each remaining name.
+        long_terms = [t for t in terms if len(t) >= 3]
+        if long_terms:
+            where.append("names MATCH ?")
+            params.append(" AND ".join('"' + t.replace('"', '""') + '"' for t in long_terms))
+        for term in terms:
+            if len(term) < 3:
+                where.append("instr(lower(n.name), ?) > 0")
+                params.append(term.lower())
+        if source:
+            where.append("n.source_id = (SELECT id FROM sources WHERE name = ?)")
+            params.append(source)
+        if only_in:
+            prefix = only_in.rstrip("/") + "/"
+            where.append("substr(n.path, 1, ?) = ?")
+            params += [len(prefix), prefix]
+        return self.db.execute(
+            f"""SELECT n.name, n.path, n.is_dir, n.size, n.mtime, s.name AS source
+                FROM names n JOIN sources s ON s.id = n.source_id
+                WHERE {" AND ".join(where)} ORDER BY length(n.name) LIMIT ?""",
+            (*params, limit),
+        ).fetchall()
+
+    def name_count(self) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM names").fetchone()[0]
 
     # files
 
@@ -171,6 +231,15 @@ class Store:
                 for seq, c in enumerate(chunks)
             ],
         )
+
+    def chunk_at(self, path: str, line: int, page: int | None) -> sqlite3.Row | None:
+        """The chunk of a file that holds the given line (of the given page, if any)."""
+        return self.db.execute(
+            """SELECT c.* FROM chunks c JOIN files f ON f.id = c.file_id
+               WHERE f.path = ? AND c.line_start <= ? AND c.line_end >= ? AND c.page IS ?
+               ORDER BY c.seq LIMIT 1""",
+            (path, line, line, page),
+        ).fetchone()
 
     def file_chunks(self, file_id: int) -> list[sqlite3.Row]:
         return self.db.execute(
@@ -250,6 +319,7 @@ class Store:
         file is left unused afterwards, it is also shrunk.
         """
         self.db.execute("INSERT INTO chunks_fts(chunks_fts) VALUES ('optimize')")
+        self.db.execute("INSERT INTO names(names) VALUES ('optimize')")
         self.db.commit()
         pages = self.db.execute("PRAGMA page_count").fetchone()[0]
         free = self.db.execute("PRAGMA freelist_count").fetchone()[0]
@@ -269,7 +339,12 @@ class Store:
             )
         }
         chunks = self.db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
-        return {"files_by_status": by_status, "files_by_ext": by_ext, "chunks": chunks}
+        return {
+            "files_by_status": by_status,
+            "files_by_ext": by_ext,
+            "chunks": chunks,
+            "names": self.name_count(),
+        }
 
     def failed_files(self, limit: int = 50) -> list[sqlite3.Row]:
         return self.db.execute(

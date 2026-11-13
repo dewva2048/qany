@@ -42,6 +42,7 @@
   button:hover { border-color: var(--accent); }
   button:disabled { opacity: .5; cursor: default; }
   #index-info { margin-left: auto; color: var(--muted); }
+  #kind-help { margin-top: 6px; color: var(--muted); font-size: 12px; }
   main { flex: 1; display: flex; min-height: 0; }
   #list { flex: 1 1 58%; overflow: auto; min-width: 0; }
   #preview {
@@ -87,18 +88,19 @@
 <body>
 <header>
   <div class="row">
-    <input id="q" type="search" placeholder="検索語を入力(空白で区切ると複数の語)" autofocus autocomplete="off" spellcheck="false">
+    <input id="q" type="search" placeholder="探したい内容を文章やキーワードで入力" autofocus autocomplete="off" spellcheck="false">
   </div>
   <div class="row filters">
-    <label><input type="radio" name="kind" value="all" checked> すべて</label>
-    <label><input type="radio" name="kind" value="name"> ファイル名</label>
-    <label><input type="radio" name="kind" value="text"> 内容</label>
-    <label title="語の一致と意味の近さを組み合わせる。Enter で検索"><input type="radio" name="kind" value="hybrid"> ハイブリッド</label>
-    <label title="意味の近さで探す。Enter で検索"><input type="radio" name="kind" value="semantic"> 意味</label>
+    <label><input type="radio" name="kind" value="hybrid" checked> ハイブリッド検索</label>
+    <label title="ハイブリッド検索の上位を、再ランキング用のモデルで並べ直す"><input type="checkbox" id="deep"> 深いモード</label>
+    <label><input type="radio" name="kind" value="text"> 全文検索</label>
+    <label><input type="radio" name="kind" value="semantic"> 意味検索</label>
+    <label><input type="radio" name="kind" value="name"> ファイル名検索</label>
     <label>拡張子 <input id="ext" placeholder="pdf,md" autocomplete="off" spellcheck="false"></label>
     <span id="index-info"></span>
     <button id="reindex" title="qany index を実行">索引を更新</button>
   </div>
+  <div class="row" id="kind-help"></div>
 </header>
 <main>
   <div id="list"><div class="empty">検索語を入力してください。↑↓ で選択、Enter で開きます。</div></div>
@@ -120,9 +122,16 @@
 <script>
 const TOKEN = "__QANY_TOKEN__";
 const $ = (id) => document.getElementById(id);
-const SECTIONS = { name: "ファイル名の一致", text: "内容の一致", hybrid: "ハイブリッド", semantic: "意味の近さ" };
-// These load an embedding model on every call (seconds), so they run on Enter, not while typing.
-const SLOW_KINDS = new Set(["hybrid", "semantic"]);
+const SECTIONS = { name: "ファイル名検索", text: "全文検索", hybrid: "ハイブリッド検索", semantic: "意味検索" };
+const KIND_HELP = {
+  hybrid: "全文検索と意味検索の両方で文書の中身を探し、2 つの順位を統合します。文章でもキーワードでも探せます。",
+  text: "入力した語をそのまま含む文書を探します。空白で区切ると、すべての語を含む文書が対象です。型番や固有名詞に向きます。",
+  semantic: "言葉が一致しなくても、意味が近い文書を探します(埋め込みモデルを使用)。別の言語で書かれた文書も探せます。",
+  name: "ファイルやフォルダの名前で探します。中身を読めない形式(画像など)も対象です。",
+};
+const SCOPE_HELP = " 対象は、登録したフォルダの中だけです。";
+const DEEP_HELP = " 深いモード: 上位の結果を、クエリと本文を一緒に読むモデル(再ランキング)で並べ直します。似た文書が多いときに正確になりますが、1 回に 1 秒ほど余計にかかるので、Enter で検索します。";
+function deepOn() { return currentKind() === "hybrid" && $("deep").checked; }
 let searched = null; // the input the list currently reflects
 let items = [];      // flattened results currently shown
 let selected = -1;
@@ -163,7 +172,7 @@ function currentKind() {
 }
 
 function signature() {
-  return [$("q").value.trim(), $("ext").value.trim(), currentKind()].join("\n");
+  return [$("q").value.trim(), $("ext").value.trim(), currentKind(), deepOn()].join("\n");
 }
 
 async function search() {
@@ -181,7 +190,7 @@ async function search() {
     closePreview();
     return;
   }
-  const kinds = currentKind() === "all" ? ["name", "text"] : [currentKind()];
+  const kinds = [currentKind()];
   const ext = $("ext").value.trim();
   const started = performance.now();
   // Each kind is shown as soon as it answers, so the fast one does not wait for the slow one.
@@ -189,6 +198,7 @@ async function search() {
   await Promise.all(kinds.map(async (kind, index) => {
     const params = new URLSearchParams({ q: query, kind, n: kind === "name" && kinds.length > 1 ? "8" : "30" });
     if (ext) params.set("ext", ext);
+    if (deepOn()) params.set("deep", "1");
     const response = await api("/api/search?" + params, { signal: controller.signal })
       .catch((e) => ({ error: String(e), command: "", data: null }));
     if (mine !== generation) return;
@@ -354,26 +364,29 @@ function scheduleSearch() {
   if (current === lastInput) return;
   lastInput = current;
   clearTimeout(timer);
-  if (SLOW_KINDS.has(currentKind())) {
+  if (deepOn()) {
     $("summary").textContent = "Enter で検索";
     return;
   }
   timer = setTimeout(search, 150);
 }
 
+function showKindHelp() {
+  $("deep").disabled = currentKind() !== "hybrid";
+  $("kind-help").textContent = KIND_HELP[currentKind()] + SCOPE_HELP + (deepOn() ? DEEP_HELP : "");
+}
+
 function kindChanged() {
-  if (SLOW_KINDS.has(currentKind())) {
-    $("summary").textContent = $("q").value.trim() ? "Enter で検索" : "";
-    $("q").focus();
-  } else {
-    search();
-  }
+  showKindHelp();
+  if ($("q").value.trim()) $("summary").textContent = "検索中…";
+  search();
 }
 
 for (const id of ["q", "ext"]) {
   for (const type of ["input", "keyup", "change", "search"]) $(id).addEventListener(type, scheduleSearch);
 }
 document.querySelectorAll('input[name="kind"]').forEach((radio) => radio.addEventListener("change", kindChanged));
+$("deep").addEventListener("change", kindChanged);
 $("open").addEventListener("click", () => selected >= 0 && openPath(items[selected].path, false));
 $("reveal").addEventListener("click", () => selected >= 0 && openPath(items[selected].path, true));
 $("copy").addEventListener("click", async () => {
@@ -413,6 +426,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+showKindHelp();
 refreshStatus();
 </script>
 </body>
