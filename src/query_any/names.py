@@ -37,7 +37,14 @@ def _run_mdfind(query: str, only_in: str | None) -> list[str]:
         command += ["-onlyin", only_in]
     command.append(query)
     try:
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        process = subprocess.Popen(
+            command,
+            # The MCP server speaks its protocol over stdin, which a child must not share.
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
     except FileNotFoundError:
         raise NameSearchError("mdfind not found; file-name search needs macOS Spotlight") from None
     paths: list[str] = []

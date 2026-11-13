@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "kreuzberg>=4.10",
+    "mcp>=1.2",
     "pathspec>=0.12",
     "sqlite-vec>=0.1.6",
 ]

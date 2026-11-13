@@ -227,18 +227,9 @@ def cmd_get(args, store: Store, config) -> int:
 
 
 def cmd_status(args, store: Store, config) -> int:
-    stats = store.stats()
-    data = {
-        "db_path": str(config.db_path),
-        "db_bytes": config.db_path.stat().st_size if config.db_path.exists() else 0,
-        "sources": [
-            {"name": s["name"], "path": s["path"], "files": s["file_count"]}
-            for s in store.list_sources()
-        ],
-        **stats,
-        "embedding": _embedding_status(store, config),
-        "failed": [{"path": f["path"], "error": f["error"]} for f in store.failed_files()],
-    }
+    from .index import describe_index
+
+    data = describe_index(store, config)
     if args.json:
         _print_json(data)
         return 0
@@ -246,18 +237,26 @@ def cmd_status(args, store: Store, config) -> int:
     print(f"sources: {len(data['sources'])}")
     for s in data["sources"]:
         print(f"  {s['name']}\t{s['files']} files\t{_short_path(s['path'])}")
-    statuses = ", ".join(f"{n} {status}" for status, n in stats["files_by_status"].items()) or "0"
+    statuses = ", ".join(f"{n} {status}" for status, n in data["files_by_status"].items()) or "0"
     print(f"files: {statuses}")
-    print(f"chunks: {stats['chunks']}")
+    print(f"chunks: {data['chunks']}")
     embedding = data["embedding"]
     if embedding["model"]:
         print(f"embeddings: {embedding['embedded']} chunks, {embedding['pending']} pending ({embedding['model']})")
     else:
         print("embeddings: none (run `qany index`)")
-    if stats["files_by_ext"]:
-        print("by extension: " + ", ".join(f"{e} {n}" for e, n in stats["files_by_ext"].items()))
+    if data["files_by_ext"]:
+        print("by extension: " + ", ".join(f"{e} {n}" for e, n in data["files_by_ext"].items()))
     for f in data["failed"]:
         print(f"  failed: {_short_path(f['path'])}: {f['error']}")
+    return 0
+
+
+def cmd_mcp(args, store: Store, config) -> int:
+    from .mcp_server import serve
+
+    store.close()
+    serve(config)
     return 0
 
 
@@ -266,17 +265,6 @@ def cmd_gui(args, store: Store, config) -> int:
 
     store.close()
     return serve(port=args.port, open_browser=not args.no_open)
-
-
-def _embedding_status(store: Store, config) -> dict:
-    stored = store.vector_model()
-    embedded, pending = store.vector_counts()
-    return {
-        "model": stored[0] if stored else None,
-        "configured_model": config.embedding_model,
-        "embedded": embedded,
-        "pending": pending,
-    }
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -330,6 +318,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("status", parents=[common], help="show index status")
     p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("mcp", help="run as an MCP server over stdio, for AI agents")
+    p.set_defaults(func=cmd_mcp)
 
     p = sub.add_parser("gui", help="open a local web page for trying searches")
     p.add_argument("--port", type=int, default=8765, help="port to listen on (default 8765; 0 picks a free one)")

@@ -180,3 +180,25 @@ def index_source(
         store.compact()
     report.elapsed_ms = round((time.perf_counter() - started) * 1000)
     return report
+
+
+def describe_index(store: Store, config: Config) -> dict:
+    """Where the index is, what it covers, and how much of it is embedded."""
+    stored = store.vector_model()
+    embedded, pending = store.vector_counts()
+    return {
+        "db_path": str(config.db_path),
+        "db_bytes": config.db_path.stat().st_size if config.db_path.exists() else 0,
+        "sources": [
+            {"name": s["name"], "path": s["path"], "files": s["file_count"]}
+            for s in store.list_sources()
+        ],
+        **store.stats(),
+        "embedding": {
+            "model": stored[0] if stored else None,
+            "configured_model": config.embedding_model,
+            "embedded": embedded,
+            "pending": pending,
+        },
+        "failed": [{"path": f["path"], "error": f["error"]} for f in store.failed_files()],
+    }
