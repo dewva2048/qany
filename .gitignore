@@ -31,3 +31,6 @@ datasets/corpus/
 
 # 自分の文書を置いて試すフォルダ(コミットしない)
 documents/
+
+# Raycast 拡張(ビルド時に自動生成される型定義)
+raycast/raycast-env.d.ts

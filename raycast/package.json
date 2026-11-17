@@ -1,0 +1,44 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "qany",
+  "title": "qany",
+  "description": "Search local files with query_any: hybrid, full-text, semantic and file-name search over the folders you registered.",
+  "icon": "icon.png",
+  "author": "query_any",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Files",
+      "subtitle": "qany",
+      "description": "Search the contents and names of files in the folders registered with qany.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "typescript": "^5.9"
+  },
+  "scripts": {
+    "build": "NODE_OPTIONS=--experimental-require-module ray build -e dist",
+    "dev": "NODE_OPTIONS=--experimental-require-module ray develop",
+    "lint": "NODE_OPTIONS=--experimental-require-module ray lint"
+  },
+  "preferences": [
+    {
+      "name": "stateFile",
+      "type": "textfield",
+      "required": false,
+      "title": "Daemon State File",
+      "description": "The file `qany serve` writes next to the index. Change it only if the index is not in the default place.",
+      "default": "~/.local/share/query_any/index.daemon.json"
+    }
+  ]
+}
