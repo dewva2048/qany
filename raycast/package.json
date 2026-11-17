@@ -16,6 +16,13 @@
       "subtitle": "qany",
       "description": "Search the contents and names of files in the folders registered with qany.",
       "mode": "view"
+    },
+    {
+      "name": "switch-workspace",
+      "title": "Switch Workspace",
+      "subtitle": "qany",
+      "description": "Choose the default qany workspace: the one searched by Raycast and by commands that name none.",
+      "mode": "view"
     }
   ],
   "dependencies": {
@@ -37,8 +44,8 @@
       "type": "textfield",
       "required": false,
       "title": "Daemon State File",
-      "description": "The file `qany serve` writes next to the index. Change it only if the index is not in the default place.",
-      "default": "~/.local/share/query_any/index.daemon.json"
+      "description": "The file `qany serve` writes with its port and token. Change it only if qany's data folder is not in the default place.",
+      "default": "~/.local/share/query_any/daemon.json"
     }
   ]
 }

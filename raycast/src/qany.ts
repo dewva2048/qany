@@ -22,6 +22,7 @@ export interface Result {
 export interface SearchData {
   query: string;
   kind: string;
+  workspace?: string | null;
   elapsed_ms: number;
   reranker?: string | null;
   results: Result[];
@@ -32,14 +33,22 @@ export interface SearchOptions {
   kind: Kind;
   deep?: boolean;
   limit?: number;
+  /** Workspace to search; without it the daemon uses the one chosen with `qany workspace use`. */
+  workspace?: string;
   stateFile?: string;
   signal?: AbortSignal;
+}
+
+export interface Workspaces {
+  workspaces: string[];
+  /** The workspace used when a request names none. */
+  default: string | null;
 }
 
 /** The daemon is not running, or cannot be reached. */
 export class DaemonUnavailable extends Error {}
 
-export const DEFAULT_STATE_FILE = "~/.local/share/query_any/index.daemon.json";
+export const DEFAULT_STATE_FILE = "~/.local/share/query_any/daemon.json";
 
 function expand(path: string): string {
   return path.startsWith("~/") ? homedir() + path.slice(1) : path;
@@ -62,19 +71,17 @@ async function readState(stateFile: string): Promise<{ port: number; token: stri
   }
 }
 
-export async function search(options: SearchOptions): Promise<SearchData> {
+async function call(
+  path: string,
+  options: { stateFile?: string; signal?: AbortSignal; body?: unknown } = {},
+): Promise<Response> {
   const { port, token } = await readState(options.stateFile || DEFAULT_STATE_FILE);
-  const params = new URLSearchParams({
-    q: options.query,
-    kind: options.kind,
-    n: String(options.limit ?? 30),
-  });
-  if (options.deep && options.kind === "hybrid") params.set("deep", "1");
-
   let response: Response;
   try {
-    response = await fetch(`http://127.0.0.1:${port}/api/search?${params}`, {
-      headers: { "X-Qany-Token": token },
+    response = await fetch(`http://127.0.0.1:${port}${path}`, {
+      method: options.body === undefined ? "GET" : "POST",
+      headers: { "X-Qany-Token": token, "Content-Type": "application/json" },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: options.signal,
     });
   } catch (error) {
@@ -82,12 +89,38 @@ export async function search(options: SearchOptions): Promise<SearchData> {
     // The state file outlived its daemon.
     throw new DaemonUnavailable("the daemon does not answer");
   }
+  // A wrong token means the file belongs to an earlier daemon.
+  if (response.status === 403) throw new DaemonUnavailable("the daemon rejected the token");
+  return response;
+}
+
+export async function search(options: SearchOptions): Promise<SearchData> {
+  const params = new URLSearchParams({
+    q: options.query,
+    kind: options.kind,
+    n: String(options.limit ?? 30),
+  });
+  if (options.deep && options.kind === "hybrid") params.set("deep", "1");
+  if (options.workspace) params.set("workspace", options.workspace);
+  const response = await call(`/api/search?${params}`, options);
   const reply = (await response.json()) as { data: SearchData | null; error: string | null };
   if (!response.ok || reply.data === null) {
-    // A wrong token means the file belongs to an earlier daemon.
-    if (response.status === 403) throw new DaemonUnavailable("the daemon rejected the token");
     throw new Error(reply.error || `the daemon answered ${response.status}`);
   }
+  return reply.data;
+}
+
+export async function listWorkspaces(stateFile?: string): Promise<Workspaces> {
+  const response = await call("/api/workspaces", { stateFile });
+  if (!response.ok) throw new Error(`the daemon answered ${response.status}`);
+  return (await response.json()) as Workspaces;
+}
+
+/** Makes a workspace the default everywhere, like `qany workspace use`. */
+export async function useWorkspace(name: string, stateFile?: string): Promise<Workspaces> {
+  const response = await call("/api/workspaces/use", { stateFile, body: { name } });
+  const reply = (await response.json()) as { data: Workspaces | null; error: string | null };
+  if (!response.ok || reply.data === null) throw new Error(reply.error || `the daemon answered ${response.status}`);
   return reply.data;
 }
 

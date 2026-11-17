@@ -1,6 +1,16 @@
 import { Action, ActionPanel, Icon, List, getPreferenceValues } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
-import { DaemonUnavailable, Kind, Result, SearchData, humanSize, location, search, snippetParts } from "./qany";
+import {
+  DaemonUnavailable,
+  Kind,
+  Result,
+  SearchData,
+  humanSize,
+  listWorkspaces,
+  location,
+  search,
+  snippetParts,
+} from "./qany";
 
 interface Mode {
   id: string;
@@ -69,7 +79,34 @@ function detailMarkdown(result: Result): string {
   return result.match.heading ? `### ${escapeMarkdown(result.match.heading)}\n\n${body}` : body;
 }
 
-function ResultItem({ result, kind }: { result: Result; kind: Kind }) {
+interface Switcher {
+  names: string[];
+  current: string | null;
+  choose: (name: string) => void;
+}
+
+// Switches the workspace for this window only; the Switch Workspace command changes the default.
+function WorkspaceMenu({ switcher }: { switcher: Switcher }) {
+  if (switcher.names.length < 2) return null;
+  return (
+    <ActionPanel.Submenu
+      title="ワークスペースを切り替える"
+      icon={Icon.Tray}
+      shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+    >
+      {switcher.names.map((name) => (
+        <Action
+          key={name}
+          title={name}
+          icon={name === switcher.current ? Icon.CheckCircle : Icon.Circle}
+          onAction={() => switcher.choose(name)}
+        />
+      ))}
+    </ActionPanel.Submenu>
+  );
+}
+
+function ResultItem({ result, kind, switcher }: { result: Result; kind: Kind; switcher: Switcher }) {
   const where = location(result);
   const ranks = Object.entries(result.ranks ?? {})
     .map(([name, rank]) => `${name} ${rank}`)
@@ -104,6 +141,7 @@ function ResultItem({ result, kind }: { result: Result; kind: Kind }) {
             content={result.path}
             shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
           />
+          <WorkspaceMenu switcher={switcher} />
         </ActionPanel>
       }
     />
@@ -117,6 +155,16 @@ export default function Command() {
   const [state, setState] = useState<State>({ status: "idle" });
   const shown = useRef<Result[]>([]);
   const mode = MODES.find((m) => m.id === modeId) ?? MODES[0];
+  // undefined: follow the default chosen with `qany workspace use`.
+  const [workspace, setWorkspace] = useState<string | undefined>(undefined);
+  const [known, setKnown] = useState<{ names: string[]; fallback: string | null }>({ names: [], fallback: null });
+
+  useEffect(() => {
+    listWorkspaces(stateFile)
+      .then((listing) => setKnown({ names: listing.workspaces, fallback: listing.default }))
+      .catch(() => undefined);
+  }, [stateFile]);
+  const switcher: Switcher = { names: known.names, current: workspace ?? known.fallback, choose: setWorkspace };
 
   useEffect(() => {
     const text = query.trim();
@@ -135,6 +183,7 @@ export default function Command() {
             query: text,
             kind: mode.kind,
             deep: mode.deep,
+            workspace,
             stateFile,
             signal: controller.signal,
           });
@@ -153,11 +202,19 @@ export default function Command() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, modeId, stateFile]);
+  }, [query, modeId, workspace, stateFile]);
 
   const results = state.status === "done" ? state.data.results : state.status === "loading" ? state.previous : [];
+  const scope = known.names.length > 1 && switcher.current ? `[${switcher.current}] ` : "";
   const summary =
-    state.status === "done" ? `${mode.title}: ${results.length} 件、${Math.round(state.data.elapsed_ms)} ms` : mode.title;
+    state.status === "done"
+      ? `${scope}${mode.title}: ${results.length} 件、${Math.round(state.data.elapsed_ms)} ms`
+      : `${scope}${mode.title}`;
+  const switchOnly = (
+    <ActionPanel>
+      <WorkspaceMenu switcher={switcher} />
+    </ActionPanel>
+  );
 
   return (
     <List
@@ -188,13 +245,23 @@ export default function Command() {
       ) : state.status === "error" ? (
         <List.EmptyView icon={Icon.Warning} title="検索できませんでした" description={state.message} />
       ) : state.status === "idle" ? (
-        <List.EmptyView icon={Icon.MagnifyingGlass} title={mode.title} description={`${mode.help}\n${SCOPE}`} />
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title={`${scope}${mode.title}`}
+          description={`${mode.help}\n${SCOPE}`}
+          actions={switchOnly}
+        />
       ) : state.status === "done" && results.length === 0 ? (
-        <List.EmptyView icon={Icon.MagnifyingGlass} title="一致するものはありません" description={SCOPE} />
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title={`${scope}一致するものはありません`}
+          description={SCOPE}
+          actions={switchOnly}
+        />
       ) : (
         <List.Section title={summary}>
           {results.map((result) => (
-            <ResultItem key={result.path} result={result} kind={mode.kind} />
+            <ResultItem key={result.path} result={result} kind={mode.kind} switcher={switcher} />
           ))}
         </List.Section>
       )}
