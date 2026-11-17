@@ -42,6 +42,7 @@
   button:hover { border-color: var(--accent); }
   button:disabled { opacity: .5; cursor: default; }
   #index-info { margin-left: auto; color: var(--muted); }
+  #workspace { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; }
   #kind-help { margin-top: 6px; color: var(--muted); font-size: 12px; }
   main { flex: 1; display: flex; min-height: 0; }
   #list { flex: 1 1 58%; overflow: auto; min-width: 0; }
@@ -98,6 +99,7 @@
     <label><input type="radio" name="kind" value="name"> ファイル名検索</label>
     <label>拡張子 <input id="ext" placeholder="pdf,md" autocomplete="off" spellcheck="false"></label>
     <span id="index-info"></span>
+    <label id="workspace-box" hidden title="検索する索引のまとまり。qany workspace で管理します">ワークスペース <select id="workspace"></select></label>
     <button id="reindex" title="qany index を実行">索引を更新</button>
   </div>
   <div class="row" id="kind-help"></div>
@@ -139,6 +141,14 @@ let generation = 0;  // increases with every search so stale responses are dropp
 let previewGeneration = 0;
 let inFlight = null; // AbortController of the running search
 
+// The workspace every request is made for; "" lets the daemon use its default.
+let workspaceName = "";
+
+function scoped(params) {
+  if (workspaceName) params.set("workspace", workspaceName);
+  return params;
+}
+
 async function api(path, options = {}) {
   const response = await fetch(path, {
     ...options,
@@ -172,7 +182,7 @@ function currentKind() {
 }
 
 function signature() {
-  return [$("q").value.trim(), $("ext").value.trim(), currentKind(), deepOn()].join("\n");
+  return [$("q").value.trim(), $("ext").value.trim(), currentKind(), deepOn(), workspaceName].join("\n");
 }
 
 async function search() {
@@ -199,7 +209,7 @@ async function search() {
     const params = new URLSearchParams({ q: query, kind, n: kind === "name" && kinds.length > 1 ? "8" : "30" });
     if (ext) params.set("ext", ext);
     if (deepOn()) params.set("deep", "1");
-    const response = await api("/api/search?" + params, { signal: controller.signal })
+    const response = await api("/api/search?" + scoped(params), { signal: controller.signal })
       .catch((e) => ({ error: String(e), command: "", data: null }));
     if (mine !== generation) return;
     responses[index] = response;
@@ -320,7 +330,7 @@ async function showPreview(item) {
   } else {
     params.set("lines", "1-80");
   }
-  const response = await api("/api/get?" + params);
+  const response = await api("/api/get?" + scoped(params));
   if (mine !== previewGeneration) return;
   if (!response.data) {
     if (content) {
@@ -346,7 +356,7 @@ function openPath(path, reveal) {
 }
 
 async function refreshStatus() {
-  const response = await api("/api/status");
+  const response = await api("/api/status?" + scoped(new URLSearchParams()));
   if (!response.data) { $("index-info").textContent = response.error || ""; return; }
   const data = response.data;
   const files = Object.values(data.files_by_status).reduce((a, b) => a + b, 0);
@@ -398,7 +408,7 @@ $("copy").addEventListener("click", async () => {
 $("reindex").addEventListener("click", async () => {
   const button = $("reindex");
   button.disabled = true; button.textContent = "更新中…";
-  const response = await api("/api/index", { method: "POST", body: "{}" });
+  const response = await api("/api/index", { method: "POST", body: JSON.stringify({ workspace: workspaceName }) });
   button.disabled = false; button.textContent = "索引を更新";
   $("commands").textContent = "$ " + response.command + (response.error ? "  → " + response.error : "");
   await refreshStatus();
@@ -426,8 +436,34 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+async function loadWorkspaces() {
+  const listing = await api("/api/workspaces").catch(() => null);
+  const names = listing && listing.workspaces ? listing.workspaces : [];
+  // With one workspace there is nothing to choose, and the daemon's default applies.
+  if (names.length < 2) return;
+  let remembered = null;
+  try { remembered = localStorage.getItem("qany.workspace"); } catch (e) { /* storage unavailable */ }
+  workspaceName = names.includes(remembered) ? remembered : (listing.initial || listing.default || names[0]);
+  const select = $("workspace");
+  select.innerHTML = "";
+  for (const name of names) {
+    const option = document.createElement("option");
+    option.value = option.textContent = name;
+    select.appendChild(option);
+  }
+  select.value = workspaceName;
+  $("workspace-box").hidden = false;
+}
+
+$("workspace").addEventListener("change", () => {
+  workspaceName = $("workspace").value;
+  try { localStorage.setItem("qany.workspace", workspaceName); } catch (e) { /* storage unavailable */ }
+  refreshStatus();
+  search();
+});
+
 showKindHelp();
-refreshStatus();
+loadWorkspaces().then(refreshStatus);
 </script>
 </body>
 </html>

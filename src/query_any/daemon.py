@@ -12,15 +12,14 @@ import secrets
 import shlex
 import signal
 import socketserver
-import subprocess
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import client
-from .service import KINDS, Service, ServiceError
+from . import client, system, workspace
+from .service import KINDS, Hub, Service, ServiceError
 
 _PAGE = Path(__file__).parent / "gui" / "index.html"
 _TOKEN_HEADER = client.TOKEN_HEADER
@@ -82,16 +81,34 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _service(self, name: str | None) -> Service | None:
+        """The service for a workspace; replies with the reason and returns None if there is none."""
+        try:
+            return self.server.hub.get(name)
+        except ServiceError as e:
+            self._json({"command": "", "exit_code": 1, "elapsed_ms": 0, "data": None, "error": str(e)})
+            return None
+
     def do_GET(self) -> None:  # noqa: N802
         if not self._allowed():
             return
         url = urlsplit(self.path)
         params = parse_qs(url.query)
-        service = self.server.service
         if url.path == "/":
             page = _PAGE.read_text(encoding="utf-8").replace("__QANY_TOKEN__", self.server.token)
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
-        elif url.path == "/api/search":
+            return
+        if url.path == "/api/workspaces":
+            self._json({**self.server.hub.workspaces(), "initial": self.server.initial})
+            return
+        # Without a workspace the global default answers, so callers with no folder or
+        # terminal of their own (Raycast) follow `qany workspace use`.
+        name = _first(params, "workspace") or None
+        service = self._service(name)
+        if service is None:
+            return
+        scope = ["-w", name] if name else []
+        if url.path == "/api/search":
             query = _first(params, "q")
             if not query:
                 self._json({"error": "q is required"}, 400)
@@ -107,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             ext, source, only_in = _first(params, "ext"), _first(params, "source"), _first(params, "only_in")
             deep = _first(params, "deep") == "1"
-            args = ["search", query, "--kind", kind, "--json", "-n", str(limit)]
+            args = [*scope, "search", query, "--kind", kind, "--json", "-n", str(limit)]
             if ext:
                 args += ["--ext", ext]
             if source:
@@ -132,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
             )
         elif url.path == "/api/get":
             path = _first(params, "path")
-            args = ["get", path, "--json"]
+            args = [*scope, "get", path, "--json"]
             page_number, lines = None, None
             try:
                 if value := _first(params, "page"):
@@ -147,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(_reply(args, lambda: service.get(path, page=page_number, lines=lines)))
         elif url.path == "/api/status":
-            self._json(_reply(["status", "--json"], service.status))
+            self._json(_reply([*scope, "status", "--json"], service.status))
         else:
             self._json({"error": "not found"}, 404)
 
@@ -161,18 +178,23 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "invalid JSON"}, 400)
             return
         if self.path == "/api/index":
-            reply = _reply(["index", "--json"], self.server.service.index)
-            if self.server.watcher:
-                self.server.watcher.sync()
+            name = str(body.get("workspace") or "") or None
+            service = self._service(name)
+            if service is None:
+                return
+            reply = _reply([*(["-w", name] if name else []), "index", "--json"], service.index)
+            self.server.sync_watcher(service)
             self._json(reply)
+        elif self.path == "/api/workspaces/use":
+            name = str(body.get("name") or "")
+            self._json(_reply(["workspace", "use", name], lambda: self.server.hub.use(name)))
         elif self.path == "/api/open":
             path = Path(str(body.get("path", "")))
             if not path.is_absolute() or not path.exists():
                 self._json({"error": "no such path"}, 400)
                 return
-            command = ["open", "-R", str(path)] if body.get("reveal") else ["open", str(path)]
-            result = subprocess.run(command, capture_output=True, text=True)
-            self._json({"command": shlex.join(command), "exit_code": result.returncode})
+            command, code = system.open_path(path, reveal=bool(body.get("reveal")))
+            self._json({"command": shlex.join(command), "exit_code": code})
         else:
             self._json({"error": "not found"}, 404)
 
@@ -186,43 +208,81 @@ class Daemon(ThreadingHTTPServer):
         self.server_name = "127.0.0.1"
         self.server_port = self.server_address[1]
 
-    def __init__(self, port: int, service: Service):
+    def __init__(self, port: int, target: Service | Hub, watch: bool = False, on_indexed=None):
         super().__init__(("127.0.0.1", port), Handler)
-        self.service = service
-        self.config = service.config
-        self.watcher = None
+        # A single Service means a daemon for that one index (QANY_DB, tests).
+        self.hub = target if isinstance(target, Hub) else Hub(fixed=target)
+        self.hub.on_new = self._started
+        self.initial: str | None = None
+        self._watch = watch
+        self._on_indexed = on_indexed
+        self._watchers: dict[int, object] = {}
         self.token = secrets.token_urlsafe(24)
         actual = self.server_address[1]
         self.port = actual
         self.allowed_hosts = {f"127.0.0.1:{actual}", f"localhost:{actual}"}
         self.url = f"http://127.0.0.1:{actual}/"
 
+    def _started(self, service: Service) -> None:
+        if not self._watch:
+            return
+        from .watch import Watcher
+
+        name = service.config.workspace
+        watcher = Watcher(
+            service,
+            on_indexed=(lambda source, result: self._on_indexed(name, source, result))
+            if self._on_indexed
+            else None,
+        )
+        watcher.start()
+        self._watchers[id(service)] = watcher
+
+    def sync_watcher(self, service: Service) -> None:
+        watcher = self._watchers.get(id(service))
+        if watcher:
+            watcher.sync()
+
+    def stop_watching(self) -> None:
+        for watcher in self._watchers.values():
+            watcher.stop()
+
 
 def serve(service: Service, port: int = 8765, open_browser: bool = True, watch: bool = True) -> int:
+    """Run the daemon. `service` is the workspace the command was started for: the one the
+    search page opens on. Started for an index named with QANY_DB, it serves only that."""
+
+    def indexed(name: str | None, source: str, result: dict) -> None:
+        for report in result["reports"]:
+            changed = report["added"] + report["updated"] + report["removed"]
+            if changed:
+                label = f"{name}/{source}" if name else source
+                print(
+                    f"qany: {label}: +{report['added']} added, ~{report['updated']} updated, "
+                    f"-{report['removed']} removed",
+                    flush=True,
+                )
+
+    single = service.config.workspace is None
     try:
-        server = Daemon(port, service)
+        server = Daemon(port, service if single else Hub(), watch=watch, on_indexed=indexed)
     except OSError as e:
         print(f"qany: cannot listen on port {port}: {e}", file=sys.stderr)
         return 1
     print(f"qany: serving {server.url}  (Ctrl+C to stop)", flush=True)
-    server.service.warm_up()
+    if single:
+        server._started(service)
+        service.warm_up()
+    else:
+        server.initial = service.config.workspace
+        server.hub.get(server.initial).warm_up()
+        # Open every workspace that has an index, so that its folders are watched.
+        for name in workspace.names():
+            if workspace.Workspace(name).db_path.exists():
+                server.hub.get(name)
+        client.write_state(server.port, server.token)
     if watch:
-        from .watch import Watcher
-
-        def indexed(source: str, result: dict) -> None:
-            for report in result["reports"]:
-                changed = report["added"] + report["updated"] + report["removed"]
-                if changed:
-                    print(
-                        f"qany: {source}: +{report['added']} added, ~{report['updated']} updated, "
-                        f"-{report['removed']} removed",
-                        flush=True,
-                    )
-
-        server.watcher = Watcher(server.service, on_indexed=indexed)
-        server.watcher.start()
         print("qany: watching the registered folders for changes", flush=True)
-    client.write_state(server.config, server.port, server.token)
 
     def stop(signum, frame):
         raise KeyboardInterrupt
@@ -230,14 +290,14 @@ def serve(service: Service, port: int = 8765, open_browser: bool = True, watch: 
     # `kill` should clean up the same way Ctrl+C does.
     signal.signal(signal.SIGTERM, stop)
     if open_browser:
-        subprocess.run(["open", server.url], check=False)
+        system.open_url(server.url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        client.clear_state(server.config)
-        if server.watcher:
-            server.watcher.stop()
+        if not single:
+            client.clear_state()
+        server.stop_watching()
         server.server_close()
     return 0

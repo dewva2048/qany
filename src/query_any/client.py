@@ -9,26 +9,26 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .config import Config
+from . import system
 
 TOKEN_HEADER = "X-Qany-Token"
 
 
-def state_path(config: Config) -> Path:
-    """Where a daemon serving this index records how to reach it."""
-    return config.db_path.with_suffix(".daemon.json")
+def state_path() -> Path:
+    """Where the daemon records how to reach it. One daemon answers for every workspace."""
+    return system.data_dir() / "daemon.json"
 
 
-def write_state(config: Config, port: int, token: str) -> None:
-    path = state_path(config)
+def write_state(port: int, token: str) -> None:
+    path = state_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as f:
         json.dump({"port": port, "token": token, "pid": os.getpid()}, f)
 
 
-def clear_state(config: Config) -> None:
-    path = state_path(config)
+def clear_state() -> None:
+    path = state_path()
     try:
         if json.loads(path.read_text(encoding="utf-8")).get("pid") == os.getpid():
             path.unlink()
@@ -36,11 +36,11 @@ def clear_state(config: Config) -> None:
         pass
 
 
-def search(config: Config, params: dict, timeout: float = 120) -> dict | None:
+def search(params: dict, timeout: float = 120) -> dict | None:
     """Run a search on the daemon. Returns its reply ({"data": ..., "error": ...}), or None
     when no daemon is reachable."""
     try:
-        state = json.loads(state_path(config).read_text(encoding="utf-8"))
+        state = json.loads(state_path().read_text(encoding="utf-8"))
         url = f"http://127.0.0.1:{int(state['port'])}/api/search?" + urllib.parse.urlencode(
             {k: v for k, v in params.items() if v not in (None, "", False)}
         )

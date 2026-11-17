@@ -41,9 +41,8 @@ class Watcher:
         self._dirty: set[str] = set()
         self._timer: threading.Timer | None = None
         self._lock = threading.Lock()
-        db = str(service.config.db_path)
         # The index itself may sit inside a watched folder; its own writes are not changes.
-        self._own_prefixes = (db, str(Path(db).with_suffix(".daemon.json")))
+        self._own_prefixes = (str(service.config.db_path),)
 
     def is_own_file(self, path: str) -> bool:
         return path.startswith(self._own_prefixes)

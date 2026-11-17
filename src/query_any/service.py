@@ -12,7 +12,8 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from .config import Config
+from . import workspace
+from .config import Config, load_config
 from .index import describe_index, embed_pending, index_source
 from .names import search_names
 from .providers.embedding import LazyModel, ProviderUnavailable, get_embedder
@@ -42,10 +43,12 @@ class Service:
         config: Config,
         embedder_factory: Callable[[], object] | None = None,
         reranker_factory: Callable[[], object] | None = None,
+        embedder: LazyModel | None = None,
+        reranker: LazyModel | None = None,
     ):
         self.config = config
-        self.embedder = LazyModel(embedder_factory or (lambda: get_embedder(config)))
-        self.reranker = LazyModel(reranker_factory or (lambda: get_reranker(config)))
+        self.embedder = embedder or LazyModel(embedder_factory or (lambda: get_embedder(config)))
+        self.reranker = reranker or LazyModel(reranker_factory or (lambda: get_reranker(config)))
         # Two index runs at once would extract the same files twice.
         self._index_lock = threading.Lock()
 
@@ -67,6 +70,11 @@ class Service:
             raise ServiceError(f"unknown kind: {kind}")
         if deep and kind != "hybrid":
             raise ServiceError("deep reranks hybrid results; use it with kind hybrid")
+        data = self._search(query, kind, limit, source, exts, only_in, deep)
+        data["workspace"] = self.config.workspace
+        return data
+
+    def _search(self, query, kind, limit, source, exts, only_in, deep) -> dict:
         options = {"limit": limit, "source": source, "exts": exts}
         store = Store(self.config.db_path)
         try:
@@ -110,7 +118,11 @@ class Service:
     def status(self) -> dict:
         store = Store(self.config.db_path)
         try:
-            return describe_index(store, self.config)
+            return {
+                "workspace": self.config.workspace,
+                "workspace_reason": self.config.workspace_reason,
+                **describe_index(store, self.config),
+            }
         finally:
             store.close()
 
@@ -187,3 +199,71 @@ class Service:
                 raise ServiceError(f"no such source: {name_or_path}")
         finally:
             store.close()
+
+
+class Hub:
+    """The services of a process that answers for every workspace (the daemon).
+
+    Workspaces configured with the same model share one loaded copy of it.
+    """
+
+    def __init__(self, fixed: Service | None = None, on_new: Callable[[Service], None] | None = None):
+        # A process started for one index only (QANY_DB, tests) answers every request with it.
+        self.fixed = fixed
+        self.on_new = on_new
+        self._services: dict[str, Service] = {}
+        self._models: dict[tuple, LazyModel] = {}
+        self._lock = threading.Lock()
+
+    def _model(self, key: tuple, factory: Callable[[], object]) -> LazyModel:
+        if key not in self._models:
+            self._models[key] = LazyModel(factory)
+        return self._models[key]
+
+    def get(self, name: str | None = None) -> Service:
+        """The service for a workspace; without a name, the global default."""
+        if self.fixed is not None:
+            return self.fixed
+        try:
+            chosen = workspace.resolve(name) if name else workspace.global_default()
+        except workspace.WorkspaceError as e:
+            raise ServiceError(str(e)) from None
+        with self._lock:
+            service = self._services.get(chosen.name)
+            if service is None:
+                config = load_config(chosen)
+                service = Service(
+                    config,
+                    embedder=self._model(
+                        ("embedding", config.embedding_provider, config.embedding_model,
+                         config.embedding_max_tokens, config.embedding_batch),
+                        lambda: get_embedder(config),
+                    ),
+                    reranker=self._model(
+                        ("rerank", config.rerank_provider, config.rerank_model,
+                         config.rerank_max_tokens, config.rerank_batch),
+                        lambda: get_reranker(config),
+                    ),
+                )
+                self._services[chosen.name] = service
+                created = True
+            else:
+                created = False
+        if created and self.on_new:
+            self.on_new(service)
+        return service
+
+    def workspaces(self) -> dict:
+        if self.fixed is not None:
+            name = self.fixed.config.workspace
+            return {"workspaces": [name] if name else [], "default": name}
+        return {"workspaces": workspace.names(), "default": workspace.global_default().name}
+
+    def use(self, name: str) -> dict:
+        if self.fixed is not None:
+            raise ServiceError("this daemon serves a single index")
+        try:
+            workspace.use(name)
+        except workspace.WorkspaceError as e:
+            raise ServiceError(str(e)) from None
+        return self.workspaces()

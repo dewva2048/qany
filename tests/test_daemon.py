@@ -77,7 +77,6 @@ def test_watcher_ignores_the_index_files(service, config):
     watcher = Watcher(service)
     assert watcher.is_own_file(str(config.db_path))
     assert watcher.is_own_file(str(config.db_path) + "-wal")
-    assert watcher.is_own_file(str(client.state_path(config)))
     assert not watcher.is_own_file(str(config.db_path.parent / "docs" / "memo.md"))
 
 
@@ -89,17 +88,17 @@ def daemon(service, config):
     server = Daemon(0, Service(config, FakeEmbedder, lambda: FakeReranker("設計")))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    client.write_state(config, server.port, server.token)
+    client.write_state(server.port, server.token)
     yield server
-    client.clear_state(config)
+    client.clear_state()
     server.shutdown()
     server.server_close()
 
 
 def test_client_reaches_the_daemon_through_the_state_file(daemon, config):
-    assert oct(client.state_path(config).stat().st_mode & 0o777) == "0o600"
+    assert oct(client.state_path().stat().st_mode & 0o777) == "0o600"
 
-    reply = client.search(config, {"q": "検索エンジンの設計", "kind": "hybrid", "n": 5, "deep": "1"})
+    reply = client.search({"q": "検索エンジンの設計", "kind": "hybrid", "n": 5, "deep": "1"})
 
     assert reply["error"] is None
     assert names(reply["data"]) == ["memo.md"]
@@ -108,17 +107,14 @@ def test_client_reaches_the_daemon_through_the_state_file(daemon, config):
 
 
 def test_client_gives_up_quietly_without_a_daemon(config):
-    assert client.search(config, {"q": "x", "kind": "hybrid"}) is None
-    client.state_path(config).write_text(json.dumps({"port": 1, "token": "t", "pid": 0}), encoding="utf-8")
-    assert client.search(config, {"q": "x", "kind": "hybrid"}, timeout=2) is None
-    client.state_path(config).write_text("not json", encoding="utf-8")
-    assert client.search(config, {"q": "x", "kind": "hybrid"}) is None
+    assert client.search({"q": "x", "kind": "hybrid"}) is None
+    client.state_path().write_text(json.dumps({"port": 1, "token": "t", "pid": 0}), encoding="utf-8")
+    assert client.search({"q": "x", "kind": "hybrid"}, timeout=2) is None
+    client.state_path().write_text("not json", encoding="utf-8")
+    assert client.search({"q": "x", "kind": "hybrid"}) is None
 
 
 def test_cli_hybrid_search_uses_the_running_daemon(daemon, config, monkeypatch, capsys):
-    monkeypatch.setenv("QANY_DB", str(config.db_path))
-    monkeypatch.setenv("QANY_CONFIG", str(config.db_path.with_name("missing.toml")))
-
     def no_local_model(config):
         raise AssertionError("the CLI loaded a model although a daemon was running")
 
@@ -130,6 +126,6 @@ def test_cli_hybrid_search_uses_the_running_daemon(daemon, config, monkeypatch, 
 
 
 def test_clearing_state_leaves_another_daemons_file(config):
-    client.state_path(config).write_text(json.dumps({"port": 1, "token": "t", "pid": 0}), encoding="utf-8")
-    client.clear_state(config)
-    assert client.state_path(config).exists()
+    client.state_path().write_text(json.dumps({"port": 1, "token": "t", "pid": 0}), encoding="utf-8")
+    client.clear_state()
+    assert client.state_path().exists()

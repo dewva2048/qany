@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+from . import system
 from .chunk import chunk_extraction
 from .config import Config
 from .extract import ExtractionError, extractor_for
@@ -104,9 +105,8 @@ def index_source(
     names_only = source["mode"] == "names"
     names: list[tuple[str, str, bool, int, float]] = []
     scan_config = config
-    if names_only and root == Path.home():
-        # Application data: an enormous number of files nobody looks for by name.
-        scan_config = replace(config, excludes=[*config.excludes, "/Library/"])
+    if names_only and (extra := system.home_excludes(root)):
+        scan_config = replace(config, excludes=[*config.excludes, *extra])
 
     for path, entry in iter_entries(root, scan_config):
         is_dir = entry.is_dir(follow_symlinks=False)

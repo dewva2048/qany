@@ -5,6 +5,9 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import system
+from .workspace import DEFAULT, Workspace, resolve
+
 DEFAULT_EXCLUDES = [
     ".git/",
     "node_modules/",
@@ -23,6 +26,10 @@ DEFAULT_EXCLUDES = [
 @dataclass
 class Config:
     db_path: Path
+    # The workspace this index belongs to; None when QANY_DB points at an index directly.
+    workspace: str | None = "default"
+    # Why that workspace was chosen, for showing to the user.
+    workspace_reason: str = ""
     excludes: list[str] = field(default_factory=lambda: list(DEFAULT_EXCLUDES))
     include_hidden: bool = False
     respect_gitignore: bool = True
@@ -45,26 +52,37 @@ class Config:
 def default_config_path() -> Path:
     if env := os.environ.get("QANY_CONFIG"):
         return Path(env)
-    return Path.home() / ".config" / "query_any" / "config.toml"
+    return system.config_dir() / "config.toml"
 
 
-def default_db_path() -> Path:
-    return Path.home() / ".local" / "share" / "query_any" / "index.sqlite"
+def _read(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    with path.open("rb") as f:
+        return tomllib.load(f)
 
 
-def load_config(path: Path | None = None) -> Config:
-    path = path or default_config_path()
-    data: dict = {}
-    if path.is_file():
-        with path.open("rb") as f:
-            data = tomllib.load(f)
+def load_config(workspace: Workspace | None = None) -> Config:
+    """Settings for one workspace: the global config file, overridden section by section
+    by the workspace's own config.toml. Without `workspace`, the one in effect is used."""
+    data = _read(default_config_path())
+    if env_db := os.environ.get("QANY_DB"):
+        # An index named directly (tests, evaluation) stands outside the workspaces.
+        name, reason, db_path = None, "QANY_DB is set", Path(env_db)
+    else:
+        workspace = workspace or resolve()
+        name, reason, db_path = workspace.name, workspace.reason, workspace.db_path
+        if name == DEFAULT and data.get("db_path"):
+            db_path = Path(data["db_path"])
+        for section, values in _read(workspace.config_path).items():
+            if isinstance(values, dict):
+                data[section] = {**data.get(section, {}), **values}
 
     index = data.get("index", {})
     chunk = data.get("chunk", {})
     embedding = data.get("embedding", {})
     rerank = data.get("rerank", {})
-    db_path = Path(os.environ.get("QANY_DB") or data.get("db_path") or default_db_path())
-    config = Config(db_path=db_path.expanduser())
+    config = Config(db_path=db_path.expanduser(), workspace=name, workspace_reason=reason)
     if "excludes" in index:
         config.excludes = list(index["excludes"])
     config.excludes += list(index.get("extra_excludes", []))
