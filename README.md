@@ -10,6 +10,7 @@ CLI・Raycast 拡張・MCP サーバーから使えるようにすることを�
 - `tests/` — テスト
 - `scripts/` — 開発・運用用スクリプト
 - `docs/` — 共有する設計ドキュメント
+- `raycast/` — Raycast 拡張(TypeScript)
 - `.local/` — ローカル専用(git 管理外)。調査メモは `.local/research/` に置く
 
 ## 使い方(開発中)
@@ -64,6 +65,19 @@ mkdir -p documents                               # 試したい文書をここ�
 uv run qany source add documents --name documents   # 初回だけ
 uv run qany index                                # 文書を足したり変えたりしたら実行する
 ```
+
+## Raycast 拡張
+
+`raycast/` に、Raycast から検索する拡張がある。常駐デーモン(`qany serve`)に検索を頼むので、先にデーモンを動かしておく。
+
+```bash
+cd raycast
+npm install
+npm run dev      # Raycast に開発用の拡張として読み込む。以後は Raycast で「Search Files」を実行する
+```
+
+検索方式(ハイブリッド、深いモード、全文、意味、ファイル名)は、検索欄の右のメニューで切り替える。
+Enter で開く、⌘Enter で Finder に表示、⌘⇧C でパスをコピー。
 
 ## テスト用データセット
 
