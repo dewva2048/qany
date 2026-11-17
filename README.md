@@ -43,6 +43,35 @@ uv run pytest                              # テスト
 ファイルの中身を外部に送ることはない。
 深いモードは、再ランキング用のモデル(既定は `cl-nagoya/ruri-v3-reranker-310m`、約 1.2GB)を同じくこの Mac の上で動かす。
 
+## ワークスペース
+
+登録ディレクトリと索引を、用途ごとに分けて管理できる(venv や conda の環境にあたる)。何もしなければ、`default` という 1 つのワークスペースを使う。
+
+```bash
+uv run qany workspace create work            # 作る
+uv run qany -w work source add ~/work/docs   # -w で、その 1 回だけ指定する
+uv run qany -w work index
+uv run qany -w work search 見積もり
+
+uv run qany workspace use work               # 既定にする(どのターミナルでも、GUI や Raycast でも)
+uv run qany workspace link work              # このフォルダとその下では work を使う(.qany ファイルを書く)
+uv run qany workspace list                   # 一覧と、いま選ばれているもの
+uv run qany workspace current                # いま選ばれているものと、その理由
+```
+
+どのワークスペースを使うかは、`-w`、環境変数 `QANY_WORKSPACE`、フォルダの `.qany` ファイル、`qany workspace use` で選んだ既定、の順で決まる。
+
+conda のようにターミナル単位で切り替えたいときは、`.zshrc` に次の 1 行を足す。
+
+```bash
+eval "$(qany shell-init)"
+```
+
+以後、`qany activate work` と `qany deactivate` が使える。
+
+デーモン(`qany serve`)は 1 つで全ワークスペースを受け持つ。GUI では画面上部のメニューで、Raycast では「Switch Workspace」コマンドで切り替える。
+MCP サーバーは、`qany -w work mcp` のように起動時に固定する(エージェントは、ほかのワークスペースを検索できない)。
+
 ## MCP サーバー
 
 AI エージェントから、`search`(中身の検索。既定はハイブリッド)、`find_files`(ファイル名検索)、`get`(本文の取得)、`status` の 4 つのツールを使える。
