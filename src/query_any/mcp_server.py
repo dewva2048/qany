@@ -5,21 +5,13 @@ The process stays alive between calls, so the embedding model is loaded once.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from pathlib import Path
 from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from . import __version__
-from .config import Config
-from .index import describe_index
-from .names import search_names
-from .providers.embedding import EmbeddingUnavailable, LazyModel, get_embedder
-from .providers.rerank import RerankUnavailable, get_reranker
-from .search import NoVectors, get_text, search_hybrid, search_semantic, search_text
-from .store import Store
+from .service import ModelUnavailable, Service, ServiceError
 
 _INSTRUCTIONS = """\
 Searches files on the user's computer, limited to the folders the user registered for
@@ -41,18 +33,8 @@ def _limit(value: int) -> int:
     return max(1, min(value, _MAX_LIMIT))
 
 
-def build_server(
-    config: Config,
-    embedder_factory: Callable[[], object] | None = None,
-    reranker_factory: Callable[[], object] | None = None,
-) -> tuple[MCPServer, LazyModel]:
-    embedder = LazyModel(embedder_factory or (lambda: get_embedder(config)))
-    reranker = LazyModel(reranker_factory or (lambda: get_reranker(config)))
+def build_server(service: Service) -> MCPServer:
     server = MCPServer("query_any", instructions=_INSTRUCTIONS, version=__version__, log_level="WARNING")
-
-    def open_store() -> Store:
-        # Tools run on worker threads, and a SQLite connection belongs to one thread.
-        return Store(config.db_path)
 
     @server.tool()
     def search(
@@ -77,41 +59,28 @@ def build_server(
           top results and reorder them. More accurate when many documents are alike, but
           takes about a second longer (more on the first use, while the model loads).
         """
-        store = open_store()
-        try:
-            options = {"limit": _limit(limit), "source": source, "exts": extensions or None}
-            if kind == "text":
-                return search_text(store, query, **options)
-            if kind == "semantic":
-                try:
-                    return search_semantic(store, embedder.get(), query, **options)
-                except (EmbeddingUnavailable, NoVectors) as e:
-                    raise ToolError(f"semantic search is unavailable: {e}") from None
-            note = None
-            model = None
-            if deep:
-                try:
-                    model = reranker.get()
-                except RerankUnavailable as e:
-                    note = f"reranking is unavailable, so the results are not reordered: {e}"
+        options = {"limit": _limit(limit), "source": source, "exts": extensions or None}
+        if kind != "hybrid":
             try:
-                data = search_hybrid(
-                    store,
-                    embedder.get(),
-                    query,
-                    reranker=model,
-                    rerank_depth=config.rerank_depth,
-                    **options,
-                )
-                if note:
-                    data["note"] = note
-                return data
-            except (EmbeddingUnavailable, NoVectors) as e:
-                data = search_text(store, query, **options)
-                data["note"] = f"semantic search is unavailable, so these are text matches only: {e}"
-                return data
-        finally:
-            store.close()
+                return service.search(query, kind=kind, **options)
+            except ModelUnavailable as e:
+                raise ToolError(f"semantic search is unavailable: {e}") from None
+        # An agent is better served by weaker results with the reason than by an error.
+        note = None
+        try:
+            try:
+                data = service.search(query, kind="hybrid", deep=deep, **options)
+            except ModelUnavailable as e:
+                if e.what != "rerank":
+                    raise
+                note = f"reranking is unavailable, so the results are not reordered: {e}"
+                data = service.search(query, kind="hybrid", **options)
+        except ModelUnavailable as e:
+            note = f"semantic search is unavailable, so these are text matches only: {e}"
+            data = service.search(query, kind="text", **options)
+        if note:
+            data["note"] = note
+        return data
 
     @server.tool()
     def find_files(
@@ -130,14 +99,9 @@ def build_server(
         extensions: restrict to file types, e.g. ["pdf", "md"].
         directory: only look under this folder.
         """
-        only_in = str(Path(directory).expanduser().resolve()) if directory else None
-        store = open_store()
-        try:
-            return search_names(
-                store, query, limit=_limit(limit), source=source, exts=extensions or None, only_in=only_in
-            )
-        finally:
-            store.close()
+        return service.search(
+            query, kind="name", limit=_limit(limit), source=source, exts=extensions or None, only_in=directory
+        )
 
     @server.tool()
     def get(
@@ -161,16 +125,12 @@ def build_server(
         if line_start is not None or line_end is not None:
             start = line_start if line_start is not None else 1
             lines = (start, line_end if line_end is not None else 10**9)
-        expanded = Path(path).expanduser()
-        store = open_store()
         try:
-            data = get_text(store, str(expanded.resolve()), page=page, lines=lines)
-            if data is None:
-                data = get_text(store, str(expanded.absolute()), page=page, lines=lines)
-        finally:
-            store.close()
-        if data is None:
-            raise ToolError(f"not indexed: {path} (only files in indexed folders can be read; see status)")
+            data = service.get(path, page=page, lines=lines)
+        except ServiceError:
+            raise ToolError(
+                f"not indexed: {path} (only files in indexed folders can be read; see status)"
+            ) from None
         if data["status"] == "failed":
             raise ToolError(f"text extraction failed for {path}: {data['error']}")
         text = data["text"]
@@ -187,16 +147,12 @@ def build_server(
     def status() -> dict[str, Any]:
         """Show which folders are indexed, how many files and of what types, whether
         semantic search is ready, and which files could not be read."""
-        store = open_store()
-        try:
-            return describe_index(store, config)
-        finally:
-            store.close()
+        return service.status()
 
-    return server, embedder
+    return server
 
 
-def serve(config: Config) -> None:
-    server, embedder = build_server(config)
-    embedder.warm_up(lambda model: model.embed_query("warm up"))
+def serve(service: Service) -> None:
+    server = build_server(service)
+    service.warm_up()
     server.run("stdio")

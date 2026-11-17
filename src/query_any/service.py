@@ -1,11 +1,13 @@
-"""The operations a long-running process offers: search, read, status, index.
+"""Everything qany can do, as plain function calls: manage sources, index, search, read.
 
-One Service lives for the life of the daemon. It keeps the models loaded and opens a
-database connection per call, because calls arrive on different threads.
+The CLI, the daemon and the MCP server are thin entry points over one Service. It loads
+the models on first use and keeps them, and opens a database connection per call, because
+in the daemon and the MCP server calls arrive on different threads.
 """
 
 from __future__ import annotations
 
+import sqlite3
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -14,7 +16,7 @@ from .config import Config
 from .index import describe_index, embed_pending, index_source
 from .names import search_names
 from .providers.embedding import LazyModel, ProviderUnavailable, get_embedder
-from .providers.rerank import get_reranker
+from .providers.rerank import RerankUnavailable, get_reranker
 from .search import NoVectors, get_text, search_hybrid, search_semantic, search_text
 from .store import Store
 
@@ -23,6 +25,15 @@ KINDS = ("text", "name", "semantic", "hybrid")
 
 class ServiceError(Exception):
     """A request that cannot be answered; the message is meant for the person asking."""
+
+
+class ModelUnavailable(ServiceError):
+    """The search needs a model that cannot be used. `what` is "embedding" (no model, or
+    no vectors in the index) or "rerank"; a caller may retry without that part."""
+
+    def __init__(self, what: str, message: str):
+        super().__init__(message)
+        self.what = what
 
 
 class Service:
@@ -60,6 +71,8 @@ class Service:
         store = Store(self.config.db_path)
         try:
             if kind == "name":
+                if only_in:
+                    only_in = str(Path(only_in).expanduser().resolve())
                 return search_names(store, query, only_in=only_in, **options)
             if kind == "text":
                 return search_text(store, query, **options)
@@ -74,8 +87,10 @@ class Service:
                 rerank_depth=self.config.rerank_depth,
                 **options,
             )
+        except RerankUnavailable as e:
+            raise ModelUnavailable("rerank", str(e)) from None
         except (ProviderUnavailable, NoVectors) as e:
-            raise ServiceError(str(e)) from None
+            raise ModelUnavailable("embedding", str(e)) from None
         finally:
             store.close()
 
@@ -99,21 +114,76 @@ class Service:
         finally:
             store.close()
 
-    def index(self, *, source: str | None = None, full: bool = False, embed: bool = True) -> dict:
-        """Update the index for one source or all of them, then embed what is new."""
+    def index(
+        self,
+        *,
+        source: str | None = None,
+        full: bool = False,
+        embed: bool = True,
+        on_file: Callable[[Path], None] | None = None,
+        on_report: Callable[[dict], None] | None = None,
+        on_embed: Callable[[int, int], None] | None = None,
+    ) -> dict:
+        """Update the index for one source or all of them, then embed what is new.
+
+        The callbacks report progress: each file about to be extracted, each source's
+        finished report, and the number of chunks embedded so far out of the total.
+        """
         with self._index_lock:
             store = Store(self.config.db_path)
             try:
                 sources = [s for s in store.list_sources() if source in (None, s["name"])]
                 if source is not None and not sources:
                     raise ServiceError(f"no such source: {source}")
-                reports = [index_source(store, s, self.config, full=full).to_dict() for s in sources]
+                if not sources:
+                    raise ServiceError("no sources registered; add one with `qany source add <dir>`")
+                reports = []
+                for entry in sources:
+                    report = index_source(store, entry, self.config, full=full, progress=on_file).to_dict()
+                    reports.append(report)
+                    if on_report:
+                        on_report(report)
                 embedding = None
-                if embed and self.config.embedding_provider != "none" and store.vector_counts()[1]:
+                if embed and self.config.embedding_provider != "none" and self._needs_embedding(store):
                     try:
-                        embedding = embed_pending(store, self.embedder.get()).to_dict()
+                        embedding = embed_pending(store, self.embedder.get(), progress=on_embed).to_dict()
                     except ProviderUnavailable as e:
                         embedding = {"skipped": str(e)}
                 return {"reports": reports, "embedding": embedding}
             finally:
                 store.close()
+
+    def _needs_embedding(self, store: Store) -> bool:
+        stored = store.vector_model()
+        return stored is None or stored[0] != self.config.embedding_model or store.vector_counts()[1] > 0
+
+    # sources
+
+    def add_source(self, directory: str, *, name: str | None = None, names_only: bool = False) -> dict:
+        path = Path(directory).expanduser().resolve()
+        if not path.is_dir():
+            raise ServiceError(f"not a directory: {path}")
+        name = name or path.name
+        mode = "names" if names_only else "content"
+        store = Store(self.config.db_path)
+        try:
+            store.add_source(name, str(path), mode)
+        except sqlite3.IntegrityError:
+            raise ServiceError(
+                f"source name or path already registered: {name} ({path}); use --name to rename"
+            ) from None
+        finally:
+            store.close()
+        return {"name": name, "path": str(path), "mode": mode}
+
+    def list_sources(self) -> list[dict]:
+        return self.status()["sources"]
+
+    def remove_source(self, name_or_path: str) -> None:
+        as_path = str(Path(name_or_path).expanduser().resolve())
+        store = Store(self.config.db_path)
+        try:
+            if not (store.remove_source(name_or_path) or store.remove_source(as_path)):
+                raise ServiceError(f"no such source: {name_or_path}")
+        finally:
+            store.close()

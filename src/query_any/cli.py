@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 import sys
 from pathlib import Path
 
 from . import __version__
 from .config import load_config
-from .store import Store
+from .service import Service, ServiceError
 
 
 def _print_json(data) -> None:
@@ -41,28 +40,17 @@ def _highlight(snippet: str) -> str:
     return snippet
 
 
-def cmd_source_add(args, store: Store, config) -> int:
-    path = Path(args.dir).expanduser().resolve()
-    if not path.is_dir():
-        return _fail(f"not a directory: {path}")
-    name = args.name or path.name
-    mode = "names" if args.names_only else "content"
-    try:
-        store.add_source(name, str(path), mode)
-    except sqlite3.IntegrityError:
-        return _fail(f"source name or path already registered: {name} ({path}); use --name to rename")
+def cmd_source_add(args, service: Service) -> int:
+    source = service.add_source(args.dir, name=args.name, names_only=args.names_only)
     if args.json:
-        _print_json({"name": name, "path": str(path), "mode": mode})
+        _print_json(source)
     else:
-        print(f"added source '{name}': {path}\nrun `qany index` to index it")
+        print(f"added source '{source['name']}': {source['path']}\nrun `qany index` to index it")
     return 0
 
 
-def cmd_source_list(args, store: Store, config) -> int:
-    sources = [
-        {"name": s["name"], "path": s["path"], "mode": s["mode"], "files": s["file_count"]}
-        for s in store.list_sources()
-    ]
+def cmd_source_list(args, service: Service) -> int:
+    sources = service.list_sources()
     if args.json:
         _print_json({"sources": sources})
     elif not sources:
@@ -77,147 +65,99 @@ def _source_summary(source: dict) -> str:
     return "names only" if source["mode"] == "names" else f"{source['files']} files"
 
 
-def cmd_source_remove(args, store: Store, config) -> int:
-    target = args.name
-    as_path = str(Path(target).expanduser().resolve())
-    if not (store.remove_source(target) or store.remove_source(as_path)):
-        return _fail(f"no such source: {target}")
+def cmd_source_remove(args, service: Service) -> int:
+    service.remove_source(args.name)
     if args.json:
-        _print_json({"removed": target})
+        _print_json({"removed": args.name})
     else:
-        print(f"removed source '{target}' and its index entries")
+        print(f"removed source '{args.name}' and its index entries")
     return 0
 
 
-def cmd_index(args, store: Store, config) -> int:
-    from .index import index_source
-
-    sources = store.list_sources()
-    if args.source:
-        sources = [s for s in sources if s["name"] == args.source]
-        if not sources:
-            return _fail(f"no such source: {args.source}")
-    if not sources:
-        return _fail("no sources registered; add one with `qany source add <dir>`")
-
+def cmd_index(args, service: Service) -> int:
     show_progress = not args.json and sys.stderr.isatty()
 
-    def progress(path: Path) -> None:
+    def clear() -> None:
+        if show_progress:
+            sys.stderr.write("\r\033[K")
+            sys.stderr.flush()
+
+    def on_file(path: Path) -> None:
         sys.stderr.write(f"\r\033[K  {_short_path(str(path))[-100:]}")
         sys.stderr.flush()
 
-    reports = []
-    for source in sources:
-        report = index_source(
-            store, source, config, full=args.full, progress=progress if show_progress else None
-        )
-        if show_progress:
-            sys.stderr.write("\r\033[K")
-        reports.append(report.to_dict())
+    def on_report(report: dict) -> None:
+        clear()
         if not args.json:
             print(
-                f"{report.source}: +{report.added} added, ~{report.updated} updated, "
-                f"-{report.removed} removed, {report.unchanged} unchanged, "
-                f"{report.failed} failed, {report.empty} empty, "
-                f"{report.too_large} too large; {report.names} names ({report.elapsed_ms} ms)"
+                f"{report['source']}: +{report['added']} added, ~{report['updated']} updated, "
+                f"-{report['removed']} removed, {report['unchanged']} unchanged, "
+                f"{report['failed']} failed, {report['empty']} empty, "
+                f"{report['too_large']} too large; {report['names']} names ({report['elapsed_ms']} ms)"
             )
-    embedding = None
-    if not args.no_embed and config.embedding_provider != "none":
-        embedding = _embed(store, config, show_progress, quiet=args.json)
-    if args.json:
-        _print_json({"reports": reports, "embedding": embedding})
-    return 0
 
-
-def _embed(store: Store, config, show_progress: bool, quiet: bool) -> dict | None:
-    from .index import embed_pending
-    from .providers.embedding import EmbeddingUnavailable, get_embedder
-
-    stored = store.vector_model()
-    pending = store.vector_counts()[1]
-    if pending == 0 and stored is not None and stored[0] == config.embedding_model:
-        return None
-    try:
-        embedder = get_embedder(config)
-    except EmbeddingUnavailable as e:
-        if not quiet:
-            print(f"embedding skipped: {e}", file=sys.stderr)
-        return {"skipped": str(e)}
-
-    def progress(done: int, total: int) -> None:
+    def on_embed(done: int, total: int) -> None:
         sys.stderr.write(f"\r\033[K  embedding {done}/{total} chunks")
         sys.stderr.flush()
 
-    report = embed_pending(store, embedder, progress=progress if show_progress else None)
-    if show_progress:
-        sys.stderr.write("\r\033[K")
-    if not quiet:
-        note = " (model changed: all vectors rebuilt)" if report.reset else ""
-        print(f"embedded {report.embedded} chunks with {report.model} ({report.elapsed_ms} ms){note}")
-    return report.to_dict()
+    result = service.index(
+        source=args.source,
+        full=args.full,
+        embed=not args.no_embed,
+        on_file=on_file if show_progress else None,
+        on_report=on_report,
+        on_embed=on_embed if show_progress else None,
+    )
+    clear()
+    embedding = result["embedding"]
+    if args.json:
+        _print_json(result)
+    elif embedding and "skipped" in embedding:
+        print(f"embedding skipped: {embedding['skipped']}", file=sys.stderr)
+    elif embedding:
+        note = " (model changed: all vectors rebuilt)" if embedding["reset"] else ""
+        print(
+            f"embedded {embedding['embedded']} chunks with {embedding['model']} "
+            f"({embedding['elapsed_ms']} ms){note}"
+        )
+    return 0
 
 
-def cmd_search(args, store: Store, config) -> int:
-    exts = [e for e in (args.ext or "").split(",") if e] or None
+def cmd_search(args, service: Service) -> int:
     query = " ".join(args.query)
     if args.deep and args.kind not in (None, "hybrid"):
         return _fail("--deep reranks hybrid results; use it with --kind hybrid")
-    args.kind = args.kind or ("hybrid" if args.deep else "text")
-    if args.kind == "name":
-        from .names import search_names
+    kind = args.kind or ("hybrid" if args.deep else "text")
+    data = None
+    if kind in ("semantic", "hybrid") and not args.no_daemon:
+        from . import client
 
-        only_in = str(Path(args.only_in).expanduser().resolve()) if args.only_in else None
-        data = search_names(
-            store, query, limit=args.limit, source=args.source, exts=exts, only_in=only_in
+        # A running daemon already has the models in memory; loading them here takes seconds.
+        reply = client.search(
+            service.config,
+            {
+                "q": query,
+                "kind": kind,
+                "n": args.limit,
+                "source": args.source,
+                "ext": args.ext,
+                "deep": "1" if args.deep else None,
+            },
         )
-    elif args.kind == "text":
-        from .search import search_text
-
-        data = search_text(store, query, limit=args.limit, source=args.source, exts=exts)
-    else:
-        from .providers.embedding import ProviderUnavailable, get_embedder
-        from .search import NoVectors, search_hybrid, search_semantic
-
-        options = {"limit": args.limit, "source": args.source, "exts": exts}
-        reply = None
-        if not args.no_daemon:
-            from . import client
-
-            # A running daemon already has the models in memory; loading them here takes seconds.
-            reply = client.search(
-                config,
-                {
-                    "q": query,
-                    "kind": args.kind,
-                    "n": args.limit,
-                    "source": args.source,
-                    "ext": args.ext,
-                    "deep": "1" if args.deep else None,
-                },
-            )
-        try:
-            if reply is not None:
-                if reply.get("data") is None:
-                    return _fail(reply.get("error") or "the daemon could not answer")
-                data = reply["data"]
-            elif args.kind == "semantic":
-                data = search_semantic(store, get_embedder(config), query, **options)
-            else:
-                reranker = None
-                if args.deep:
-                    from .providers.rerank import get_reranker
-
-                    reranker = get_reranker(config)
-                data = search_hybrid(
-                    store,
-                    get_embedder(config),
-                    query,
-                    reranker=reranker,
-                    rerank_depth=config.rerank_depth,
-                    **options,
-                )
-        except (ProviderUnavailable, NoVectors) as e:
-            return _fail(str(e))
+        if reply is not None:
+            if reply.get("data") is None:
+                return _fail(reply.get("error") or "the daemon could not answer")
+            data = reply["data"]
+    if data is None:
+        data = service.search(
+            query,
+            kind=kind,
+            limit=args.limit,
+            source=args.source,
+            exts=[e for e in (args.ext or "").split(",") if e] or None,
+            only_in=args.only_in,
+            deep=args.deep,
+        )
     if args.json:
         _print_json(data)
         return 0
@@ -247,28 +187,19 @@ def _parse_lines(value: str) -> tuple[int, int]:
         raise argparse.ArgumentTypeError("expected A-B, e.g. 10-40") from None
 
 
-def cmd_get(args, store: Store, config) -> int:
-    from .search import get_text
-
-    path = str(Path(args.path).expanduser().resolve())
-    data = get_text(store, path, page=args.page, lines=args.lines)
-    if data is None:
-        data = get_text(store, str(Path(args.path).expanduser().absolute()), page=args.page, lines=args.lines)
-    if data is None:
-        return _fail(f"not indexed: {path}")
+def cmd_get(args, service: Service) -> int:
+    data = service.get(args.path, page=args.page, lines=args.lines)
     if args.json:
         _print_json(data)
     elif data["status"] == "failed":
-        return _fail(f"extraction failed for {path}: {data['error']}")
+        return _fail(f"extraction failed for {data['path']}: {data['error']}")
     else:
         print(data["text"])
     return 0
 
 
-def cmd_status(args, store: Store, config) -> int:
-    from .index import describe_index
-
-    data = describe_index(store, config)
+def cmd_status(args, service: Service) -> int:
+    data = service.status()
     if args.json:
         _print_json(data)
         return 0
@@ -292,26 +223,23 @@ def cmd_status(args, store: Store, config) -> int:
     return 0
 
 
-def cmd_mcp(args, store: Store, config) -> int:
+def cmd_mcp(args, service: Service) -> int:
     from .mcp_server import serve
 
-    store.close()
-    serve(config)
+    serve(service)
     return 0
 
 
-def cmd_gui(args, store: Store, config) -> int:
-    from .gui.server import serve
+def cmd_gui(args, service: Service) -> int:
+    from .daemon import serve
 
-    store.close()
-    return serve(port=args.port, open_browser=not args.no_open, watch=not args.no_watch)
+    return serve(service, port=args.port, open_browser=not args.no_open, watch=not args.no_watch)
 
 
-def cmd_serve(args, store: Store, config) -> int:
-    from .gui.server import serve
+def cmd_serve(args, service: Service) -> int:
+    from .daemon import serve
 
-    store.close()
-    return serve(port=args.port, open_browser=False, watch=not args.no_watch)
+    return serve(service, port=args.port, open_browser=False, watch=not args.no_watch)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -401,12 +329,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    config = load_config()
-    store = Store(config.db_path)
+    service = Service(load_config())
     try:
-        return args.func(args, store, config)
-    finally:
-        store.close()
+        return args.func(args, service)
+    except ServiceError as e:
+        return _fail(str(e))
 
 
 if __name__ == "__main__":

@@ -19,11 +19,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import client
-from ..config import Config, load_config
-from ..service import KINDS, Service, ServiceError
+from . import client
+from .service import KINDS, Service, ServiceError
 
-_PAGE = Path(__file__).with_name("index.html")
+_PAGE = Path(__file__).parent / "gui" / "index.html"
 _TOKEN_HEADER = client.TOKEN_HEADER
 
 
@@ -49,7 +48,7 @@ def _reply(args: list[str], run) -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server: "GuiServer"
+    server: "Daemon"
 
     def log_message(self, format, *args):  # noqa: A002  (silence per-request logging)
         pass
@@ -178,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404)
 
 
-class GuiServer(ThreadingHTTPServer):
+class Daemon(ThreadingHTTPServer):
     daemon_threads = True
 
     def server_bind(self) -> None:
@@ -187,12 +186,10 @@ class GuiServer(ThreadingHTTPServer):
         self.server_name = "127.0.0.1"
         self.server_port = self.server_address[1]
 
-    def __init__(
-        self, port: int, config: Config | None = None, embedder_factory=None, reranker_factory=None
-    ):
+    def __init__(self, port: int, service: Service):
         super().__init__(("127.0.0.1", port), Handler)
-        self.config = config or load_config()
-        self.service = Service(self.config, embedder_factory, reranker_factory)
+        self.service = service
+        self.config = service.config
         self.watcher = None
         self.token = secrets.token_urlsafe(24)
         actual = self.server_address[1]
@@ -201,16 +198,16 @@ class GuiServer(ThreadingHTTPServer):
         self.url = f"http://127.0.0.1:{actual}/"
 
 
-def serve(port: int = 8765, open_browser: bool = True, watch: bool = True) -> int:
+def serve(service: Service, port: int = 8765, open_browser: bool = True, watch: bool = True) -> int:
     try:
-        server = GuiServer(port)
+        server = Daemon(port, service)
     except OSError as e:
         print(f"qany: cannot listen on port {port}: {e}", file=sys.stderr)
         return 1
     print(f"qany: serving {server.url}  (Ctrl+C to stop)", flush=True)
     server.service.warm_up()
     if watch:
-        from ..watch import Watcher
+        from .watch import Watcher
 
         def indexed(source: str, result: dict) -> None:
             for report in result["reports"]:

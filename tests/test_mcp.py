@@ -4,6 +4,7 @@ from mcp import Client
 
 from query_any.index import embed_pending
 from query_any.mcp_server import build_server
+from query_any.service import Service
 from query_any.providers.embedding import EmbeddingUnavailable
 from query_any.providers.rerank import RerankUnavailable
 from test_semantic import FakeEmbedder, FakeReranker
@@ -20,7 +21,7 @@ def corpus(docs, store, reindex):
 
 def call(config, tool, arguments=None, embedder_factory=FakeEmbedder, reranker_factory=None):
     """Call one tool through the MCP protocol, in-process. Returns (is_error, payload)."""
-    server, _ = build_server(config, embedder_factory, reranker_factory)
+    server = build_server(Service(config, embedder_factory, reranker_factory))
 
     async def run():
         async with Client(server) as client:
@@ -37,7 +38,7 @@ def names(data):
 
 
 def test_lists_the_four_tools_with_descriptions(config):
-    server, _ = build_server(config, FakeEmbedder)
+    server = build_server(Service(config, FakeEmbedder))
 
     async def run():
         async with Client(server) as client:
@@ -98,7 +99,7 @@ def test_the_model_is_loaded_once(config, corpus, store):
         loads.append(1)
         return FakeEmbedder()
 
-    server, _ = build_server(config, factory)
+    server = build_server(Service(config, factory))
 
     async def run():
         async with Client(server) as client:

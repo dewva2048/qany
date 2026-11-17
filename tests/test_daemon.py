@@ -5,7 +5,7 @@ import time
 import pytest
 
 from query_any import cli, client
-from query_any.gui.server import GuiServer
+from query_any.daemon import Daemon
 from query_any.index import embed_pending
 from query_any.service import Service, ServiceError
 from query_any.store import Store
@@ -86,7 +86,7 @@ def daemon(service, config):
     store = Store(config.db_path)
     embed_pending(store, FakeEmbedder())
     store.close()
-    server = GuiServer(0, config=config, embedder_factory=FakeEmbedder, reranker_factory=lambda: FakeReranker("設計"))
+    server = Daemon(0, Service(config, FakeEmbedder, lambda: FakeReranker("設計")))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     client.write_state(config, server.port, server.token)

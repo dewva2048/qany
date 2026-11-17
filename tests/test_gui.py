@@ -5,7 +5,8 @@ import urllib.request
 
 import pytest
 
-from query_any.gui.server import GuiServer
+from query_any.daemon import Daemon
+from query_any.service import Service
 from query_any.index import embed_pending
 from query_any.store import Store
 from test_semantic import FakeEmbedder, FakeReranker
@@ -18,9 +19,7 @@ def gui(docs, reindex, config, monkeypatch):
     # The server runs the CLI as a subprocess, which finds the index through the environment.
     monkeypatch.setenv("QANY_DB", str(config.db_path))
     monkeypatch.setenv("QANY_CONFIG", str(config.db_path.with_name("missing.toml")))
-    server = GuiServer(
-        0, config=config, embedder_factory=FakeEmbedder, reranker_factory=lambda: FakeReranker("設計")
-    )
+    server = Daemon(0, Service(config, FakeEmbedder, lambda: FakeReranker("設計")))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield server
@@ -86,7 +85,7 @@ def test_open_refuses_missing_paths(gui):
 
 @pytest.mark.parametrize("error", [BrokenPipeError, ConnectionResetError])
 def test_a_reply_to_a_cancelled_request_is_dropped_quietly(error):
-    from query_any.gui.server import Handler
+    from query_any.daemon import Handler
 
     class ClosedSocket:
         def write(self, data):
