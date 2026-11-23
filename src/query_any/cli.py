@@ -225,7 +225,11 @@ def cmd_status(args, service: Service) -> int:
     print(f"names: {data['names']}")
     embedding = data["embedding"]
     if embedding["model"]:
-        print(f"embeddings: {embedding['embedded']} chunks, {embedding['pending']} pending ({embedding['model']})")
+        onnx = ", ONNX" if embedding["onnx"] else ""
+        print(
+            f"embeddings: {embedding['embedded']} chunks, {embedding['pending']} pending "
+            f"({embedding['model']}{onnx})"
+        )
     else:
         print("embeddings: none (run `qany index`)")
     if data["files_by_ext"]:
@@ -378,6 +382,19 @@ def cmd_workspace_check(args) -> int:
     return 0
 
 
+def cmd_model_convert(args, service: Service) -> int:
+    both = not (args.embedding or args.rerank)
+    if not args.json:
+        print("converting to ONNX (needs PyTorch; takes a minute)...", file=sys.stderr)
+    results = service.convert_models(embedding=both or args.embedding, rerank=both or args.rerank)
+    if args.json:
+        _print_json({"converted": results})
+    else:
+        for r in results:
+            print(f"{r['model']} ({r['kind']}): {_human_size(r['bytes'])} in {_short_path(r['path'])} ({r['elapsed_ms'] / 1000:.0f} s)")
+    return 0
+
+
 def cmd_mcp(args, service: Service) -> int:
     from .mcp_server import serve
 
@@ -490,6 +507,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
     p.add_argument("--no-watch", action="store_true", help="do not re-index when files change")
     p.set_defaults(func=cmd_gui)
+
+    model = sub.add_parser("model", help="manage the AI models")
+    model_sub = model.add_subparsers(dest="model_command", required=True)
+    p = model_sub.add_parser(
+        "convert",
+        parents=[common, scoped],
+        help="convert the configured models to ONNX, which start and answer searches faster "
+        "(needs PyTorch once; the converted models do not)",
+    )
+    p.add_argument("--embedding", action="store_true", help="only the embedding model")
+    p.add_argument("--rerank", action="store_true", help="only the reranking model")
+    p.set_defaults(func=cmd_model_convert)
 
     p = sub.add_parser(
         "shell-init",

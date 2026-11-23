@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import system
 from .chunk import chunk_extraction
+from .providers.onnx import converted
 from .config import Config
 from .extract import ExtractionError, extractor_for
 from .scan import iter_entries
@@ -67,6 +68,8 @@ def embed_pending(
     report = EmbedReport(model=embedder.name)
     report.reset = store.init_vectors(embedder.name, embedder.dimensions)
     total = store.vector_counts()[1]
+    if hasattr(embedder, "for_bulk"):
+        embedder = embedder.for_bulk(total)
     while rows := store.pending_vectors(batch):
         vectors = embedder.embed_documents(
             [embedding_text(r["name"], r["heading"], r["text"]) for r in rows]
@@ -220,6 +223,13 @@ def describe_index(store: Store, config: Config) -> dict:
             "configured_model": config.embedding_model,
             "embedded": embedded,
             "pending": pending,
+            "provider": config.embedding_provider,
+            "onnx": converted(config.embedding_model),
+        },
+        "rerank": {
+            "model": config.rerank_model,
+            "provider": config.rerank_provider,
+            "onnx": converted(config.rerank_model),
         },
         "failed": [{"path": f["path"], "error": f["error"]} for f in store.failed_files()],
     }

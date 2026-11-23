@@ -33,6 +33,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--kind", choices=["text", "semantic", "hybrid"], default="text")
     parser.add_argument("--deep", action="store_true", help="hybrid search with reranking")
+    parser.add_argument(
+        "--provider", choices=["auto", "local", "onnx"], default="auto", help="model runtime (default auto)"
+    )
     parser.add_argument("--top", type=int, default=5, help="results considered per query (default 5)")
     parser.add_argument("--full", action="store_true", help="re-extract every file before evaluating")
     parser.add_argument("-v", "--verbose", action="store_true", help="also list the hits")
@@ -42,7 +45,7 @@ def main() -> int:
         print("corpus not found; run: uv run python scripts/fetch_dataset.py", file=sys.stderr)
         return 1
 
-    config = Config(db_path=DB)
+    config = Config(db_path=DB, embedding_provider=args.provider, rerank_provider=args.provider)
     store = Store(DB)
     if not any(s["name"] == SOURCE for s in store.list_sources()):
         store.add_source(SOURCE, str(CORPUS))

@@ -169,6 +169,19 @@ class Service:
         stored = store.vector_model()
         return stored is None or stored[0] != self.config.embedding_model or store.vector_counts()[1] > 0
 
+    # models
+
+    def convert_models(self, *, embedding: bool = True, rerank: bool = True) -> list[dict]:
+        """Convert the configured models to ONNX (see convert.py)."""
+        from .convert import convert
+
+        jobs = [(self.config.embedding_model, "embedding")] if embedding else []
+        jobs += [(self.config.rerank_model, "rerank")] if rerank else []
+        try:
+            return [convert(model, kind) for model, kind in jobs]
+        except ProviderUnavailable as e:
+            raise ServiceError(str(e)) from None
+
     # sources
 
     def add_source(self, directory: str, *, name: str | None = None, names_only: bool = False) -> dict:

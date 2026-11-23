@@ -35,12 +35,13 @@ class Config:
     respect_gitignore: bool = True
     max_file_bytes: int = 50 * 1024 * 1024
     chunk_max_chars: int = 1200
-    # "auto" and "local" run a model on this machine; "none" turns semantic search off.
+    # All but "none" run the model on this machine: "local" with PyTorch, "onnx" with ONNX
+    # Runtime (after `qany model convert`), "auto" with whichever suits the task.
     embedding_provider: str = "auto"
     embedding_model: str = "cl-nagoya/ruri-v3-30m"
     embedding_max_tokens: int = 1024
     embedding_batch: int = 16
-    # Reranking for the deep search mode. "none" turns it off.
+    # Reranking for the deep search mode; providers as for embedding.
     rerank_provider: str = "auto"
     rerank_model: str = "cl-nagoya/ruri-v3-reranker-310m"
     rerank_max_tokens: int = 512

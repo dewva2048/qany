@@ -13,8 +13,19 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Local embedding models for semantic search (pulls in PyTorch).
-local = ["sentence-transformers>=5.0", "sentencepiece>=0.2"]
+# Running the embedding and reranking models with PyTorch, and converting them to ONNX.
+local = [
+    "onnx>=1.17",
+    "onnxscript>=0.3",
+    "sentence-transformers>=5.0",
+    "sentencepiece>=0.2",
+]
+# Running converted models with ONNX Runtime, without PyTorch.
+onnx = [
+    "numpy>=2",
+    "onnxruntime>=1.20",
+    "tokenizers>=0.20",
+]
 
 [project.scripts]
 qany = "query_any.cli:main"
@@ -28,11 +39,21 @@ packages = ["src/query_any"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
-# Same packages as the "local" extra, so that plain `uv run` in this repository keeps them installed.
-local = ["sentence-transformers>=5.0", "sentencepiece>=0.2"]
+# Same packages as the extras, so that plain `uv run` in this repository keeps them installed.
+local = [
+    "onnx>=1.17",
+    "onnxscript>=0.3",
+    "sentence-transformers>=5.0",
+    "sentencepiece>=0.2",
+]
+onnx = [
+    "numpy>=2",
+    "onnxruntime>=1.20",
+    "tokenizers>=0.20",
+]
 
 [tool.uv]
-default-groups = ["dev", "local"]
+default-groups = ["dev", "local", "onnx"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
