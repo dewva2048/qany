@@ -4,10 +4,11 @@ import urllib.request
 
 import pytest
 
-from query_any import cli, client, workspace
+from query_any import cli, client, service, workspace
 from query_any.config import load_config
 from query_any.daemon import Daemon
 from query_any.service import Hub, ServiceError
+from test_semantic import FakeEmbedder
 
 
 def run(capsys, *argv):
@@ -195,6 +196,7 @@ def test_the_cli_tells_the_daemon_which_workspace(daemon, capsys, monkeypatch):
         return original(params, timeout)
 
     monkeypatch.setattr(client, "search", spy)
+    monkeypatch.setattr(service, "get_embedder", lambda config: FakeEmbedder())
     code, _, err = run(capsys, "-w", "work", "search", "売上", "--kind", "semantic")
     assert seen == ["work"]
     assert code == 1 and "qany index" in err

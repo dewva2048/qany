@@ -4,7 +4,7 @@
 語の一致で探す全文検索、AI の埋め込みで意味の近さを探す意味検索、その 2 つを組み合わせたハイブリッド検索、ファイル名検索を、CLI・ブラウザの検索画面・Raycast・MCP サーバー(AI エージェント)から使える。
 
 - 検索の対象は、自分で登録したディレクトリだけ。OS の検索機能(Spotlight など)には頼らない。
-- AI のモデルはこの Mac の上で動かす。ファイルの中身やクエリを外部に送ることはない。
+- AI のモデルは手元のコンピューターの上で動かす。ファイルの中身やクエリを外部に送ることはない。
 
 設計は [docs/design.md](docs/design.md)、既知の問題は [docs/known-issues.md](docs/known-issues.md)、今後の候補は [docs/roadmap.md](docs/roadmap.md) を参照。
 
@@ -37,16 +37,20 @@
 
 ## 準備
 
-Python 3.12 以上と [uv](https://docs.astral.sh/uv/) が要る。macOS(Apple シリコン)で動作を確かめている。
+Python 3.12〜3.14 と [uv](https://docs.astral.sh/uv/) が要る(ONNX Runtime が 3.15 に未対応のため、3.15 では動かない。リポジトリの `.python-version` で 3.14 を指定している)。
+動作を確かめているのは macOS(Apple シリコン)だけ。Windows と Linux は、コードは一部対応しているが試していない。
 
 ```bash
+git clone https://github.com/dewva2048/qany.git
+cd qany
 uv sync                     # 依存をインストール(PyTorch と ONNX Runtime を含む)
 uv run qany model convert   # モデルを取得して ONNX に変換する(最初と、設定でモデルを変えたときに 1 回。数十秒〜数分)
 ```
 
 - 意味検索の埋め込みモデルは `cl-nagoya/ruri-v3-30m`、深いモードの再ランキング用のモデルは `cl-nagoya/ruri-v3-reranker-310m`(約 1.2GB)が既定。
 - `qany model convert` は、モデルを Hugging Face から取得し、`~/.local/share/query_any/models/` に ONNX 形式で置く。外部と通信するのは、このときだけ。`--embedding` / `--rerank` で片方だけ変換できる。
-- 変換しなくても PyTorch で動くが、検索のたびのモデルの準備に数秒かかる。変換すると 0.3 秒ほどで済み、デーモンなしでもハイブリッド検索が 1 回 0.4 秒ほどで返る。
+- 検索や索引作成のときは手元のモデルを読むだけで、取得はしない。取得していないモデルを使おうとすると、`qany model convert` を実行するよう求めるエラーになる。
+- ONNX に変換したモデルは、検索のたびの準備が 0.3 秒ほどで済み、デーモンなしでもハイブリッド検索が 1 回 0.4 秒ほどで返る(PyTorch だけだと数秒かかる)。
 
 ## 基本の使い方
 
@@ -123,13 +127,13 @@ uv run qany status                         # 索引の状態
 - 入力のたびに検索する。深いモードのときだけは、Enter で検索する。
 - 拡張子の欄(`pdf,md` のように書く)で、対象の形式を絞れる。
 - Enter は、入力が前回から変わっていれば検索し、変わっていなければ選んでいるファイルを開く。
-- 結果の行から、開く・Finder で表示・パスのコピーができる。選んだ行の抽出済みテキストを横に表示する。
+- 結果の行から、開く・ファイルの場所を表示(macOS では Finder、Windows ではエクスプローラー)・パスのコピーができる。選んだ行の抽出済みテキストを横に表示する。
 - 画面上部のメニューでワークスペースを切り替えられる。索引の状態の表示と、索引の更新ボタンがある。
 - 裏で実行した検索に相当するコマンドと所要時間を、画面の下に出す。
 
 ## Raycast 拡張
 
-`raycast/` に、Raycast から検索する拡張がある。デーモン(`qany serve`)に検索を頼むので、先にデーモンを動かしておく。
+`raycast/` に、Raycast(macOS のランチャー)から検索する拡張がある。デーモン(`qany serve`)に検索を頼むので、先にデーモンを動かしておく。
 
 ```bash
 cd raycast
@@ -162,10 +166,10 @@ AI エージェントから使う 4 つのツールを提供する。起動し�
 - 使うワークスペースは起動時に決まる。別のワークスペースを使わせたいときは `qany -w work mcp` のように起動する。
 
 ```bash
-claude mcp add qany -- uv run --project /path/to/query_any qany mcp   # Claude Code に登録する例
+claude mcp add qany -- uv run --project /path/to/qany qany mcp   # Claude Code に登録する例
 ```
 
-ほかのクライアントでは、コマンドに `uv`、引数に `run --project /path/to/query_any qany mcp` を指定する。
+ほかのクライアントでは、コマンドに `uv`、引数に `run --project /path/to/qany qany mcp` を指定する。
 このリポジトリを Claude Code で開いた場合は、`.mcp.json` によって `qany` サーバーが使える(初回に許可を求められる)。
 
 ## ワークスペース
@@ -229,6 +233,8 @@ batch = 8
 
 ### データの置き場所と環境変数
 
+macOS と Linux では次の場所を使う。Windows では、`~/.local/share/query_any` の代わりに `%LOCALAPPDATA%\query_any`、`~/.config/query_any` の代わりに `%APPDATA%\query_any` を使う。
+
 | 場所 | 中身 |
 |---|---|
 | `~/.local/share/query_any/index.sqlite` | `default` ワークスペースの索引(登録ディレクトリ、全文索引、埋め込み、名前の表) |
@@ -284,3 +290,7 @@ uv run python scripts/compare_embeddings.py MODEL ...  # 埋め込みモデル�
 - `docs/` — 設計、既知の問題、今後の候補
 - `documents/` — 手元の文書を置いて試す場所(git 管理外)
 - `.local/` — ローカル専用のメモ(git 管理外)
+
+## ライセンス
+
+MIT([LICENSE](LICENSE))。既定で使うモデル(`cl-nagoya/ruri-v3-*`)は、このリポジトリには含まれず、`qany model convert` で Hugging Face から取得する。モデルのライセンスは、それぞれのモデルのページを参照。

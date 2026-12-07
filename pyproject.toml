@@ -3,10 +3,12 @@ name = "query-any"
 version = "0.1.0"
 description = "Local search engine for files of any format"
 readme = "README.md"
-requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "kreuzberg>=4.10",
-    "mcp>=1.2",
+    "mcp>=2.3",
     "pathspec>=0.12",
     "sqlite-vec>=0.1.6",
     "watchdog>=4",
